@@ -1,7 +1,7 @@
 // Preview of the smartboard games as a flat 2D canvas (no 3D), for quick checks and screenshots.
 //   ?dev=Games                       the games grid
 //   ?dev=Games&game=<id>             a game's intro card
-//   &play=1&t=<seconds>              start it and run t seconds of game time (simulated, with random taps when &tap=1)
+//   &play=1&t=<seconds>              start it and run t seconds of game time (simulated; &keys=1 presses random keys)
 //   &result=<score>/<max>            jump to its result screen
 import { useEffect, useRef } from 'react';
 import { fontsReady } from '../core/fonts';
@@ -25,16 +25,18 @@ export default function GamesPreview() {
         games.pointer('down', GW / 2 + 100, 600);
         games.pointer('up', GW / 2 + 100, 600);
         const T = Number(q.get('t') ?? 2);
-        const tap = q.get('tap') === '1';
+        const keys = q.get('keys') === '1';
+        const KS = ['ArrowUp', 'ArrowUp', 'ArrowLeft', 'ArrowRight', ' '];
+        let held = '';
         for (let s = 0; s < T * 60; s++) {
           games.tick(1 / 60);
-          if (tap && s % 45 === 20) {
-            const x = 200 + Math.random() * (GW - 400);
-            const y = 150 + Math.random() * (GH - 250);
-            games.pointer('down', x, y);
-            games.pointer('up', x, y);
+          if (keys && s % 30 === 0) {
+            if (held) games.key(held, false);
+            held = KS[Math.floor(Math.random() * KS.length)];
+            games.key(held, true);
           }
         }
+        if (held) games.key(held, false);
       }
       const res = q.get('result');
       if (id && res) {

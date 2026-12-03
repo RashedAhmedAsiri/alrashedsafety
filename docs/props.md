@@ -113,10 +113,10 @@ frames, the upper sash slides down) plus the driver window (left) and a narrow p
 black rub rails; red (outer) and amber (inner) flashing lamps at the corners of the front and rear caps, with a
 «حافلة مدرسية» sign between them; one flat side mirror on arms per side (no crossview / convex extras); black
 bumpers; single front / dual rear wheels with closed wheel housings (nothing inside shows through the arches); a
-rear emergency door with a window («مخرج طوارئ»); «مدرسة الراشد» over «حافلة مدرسية» on both sides. Inside: floor
-with a ribbed aisle runner, ten rows of padded high-back benches each side (grab handle on each back, lap-shoulder
+plain rear wall with three windows (no rear emergency door); «مدرسة الراشد» over «حافلة مدرسية» on both sides. Inside: floor
+with a ribbed aisle runner, ten rows of padded high-back benches each side (the back row is one full-width bench across the aisle) (grab handle on each back, lap-shoulder
 belt buckles on the cushions), cream lining on every inside wall, pillar and cap, roof bows, dome lamps over each
-row, roof hatches with red handles, a fire extinguisher and a first-aid box by the emergency door, modesty panels, the driver seat,
+row, roof hatches with red handles, a fire extinguisher and a first-aid box at the back, modesty panels, the driver seat,
 steering wheel, dashboard and door control. Cost: one merged body mesh, one glass mesh, 2 per door leaf, 1 per axle,
 a few planes (about 22k triangles, 40 draw calls with the lamps and lettering).
 

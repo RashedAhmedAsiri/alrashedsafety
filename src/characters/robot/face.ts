@@ -128,7 +128,8 @@ const EXPR: Record<Expression, ExprDef> = {
   worried: def({ eyes: { h: 78, open: 0.92, tilt: -0.2, browA: 1, browY: 0.45, browT: 0.45 }, mouth: { mCurve: -0.32, mW: 46 }, blink: true }),
   proud: def({ mouth: { mCurve: 1, mW: 92, mOpen: 0.28 }, ov: { eyes: 0, star: 1, blush: 0.55 } }),
   gentle: def({ eyes: { open: 0.74, smile: 0.32, h: 80, browA: 0.5, browY: 0.2, browT: 0.22 }, mouth: { mCurve: 0.65, mW: 52 }, ov: { blush: 0.4 }, blink: true }),
-  hearts: def({ mouth: { mCurve: 0.95, mW: 72, mOpen: 0.14 }, ov: { eyes: 0, heart: 1, blush: 0.8 } }),
+  // warm, loving smile with normal (smiling) eyes; no heart eyes
+  hearts: def({ eyes: { smile: 0.85, h: 78, w: 72 }, mouth: { mCurve: 0.95, mW: 72, mOpen: 0.14 }, ov: { blush: 0.8 } }),
   laughing: def({ eyes: { smile: 1, h: 76, w: 72 }, mouth: { mCurve: 1, mW: 104, mOpen: 0.64 }, ov: { blush: 0.85 } }),
   confused: def({
     a: { open: 0.8, browA: 1, browY: -0.1, browT: 0.1 },
@@ -506,12 +507,6 @@ export class FaceScreen {
       for (const side of ['a', 'b'] as const) {
         const s = 1 + 0.06 * Math.sin(now * 5 + (side === 'a' ? 0 : 1.2));
         drawStar(ctx, ex(side), ey, 46 * s, Math.sin(now * 1.8) * 0.18, COL.star, eyeAlphaSp('star'));
-      }
-    }
-    if (eyeAlphaSp('heart') > 0.01) {
-      for (const side of ['a', 'b'] as const) {
-        const beat = 1 + 0.1 * Math.max(0, Math.sin(now * 7)) ** 3;
-        drawHeart(ctx, ex(side), ey + 2, 44 * beat, COL.heart, eyeAlphaSp('heart'));
       }
     }
     if (eyeAlphaSp('sundrop') > 0.01) {

@@ -156,9 +156,8 @@ function paneFrame(B: GeoBuilder, x0: number, x1: number, y0: number, y1: number
 }
 
 /** Padded high-back bench, the hips of its passengers at x (seat surface FL + seatH); s = side, zc = bench centre. */
-function bench(B: GeoBuilder, x: number, zc: number, s: number) {
+function bench(B: GeoBuilder, x: number, zc: number, s: number, w = 0.76) {
   const top = FL + BUS.seatH;
-  const w = 0.76;
   B.rbox([x + 0.04, top - 0.07, zc], [0.46, 0.14, w], SEAT, undefined, true); // cushion
   B.rbox([x - 0.25, top + 0.3, zc], [0.13, 0.66, w], SEAT_D, [0, 0, -0.08], true); // padded back
   B.rbox([x - 0.31, top + 0.28, zc], [0.04, 0.6, w - 0.04], SEAT_SHELL, [0, 0, -0.08], true); // back shell
@@ -309,7 +308,7 @@ function buildBody() {
   // inside of the front wall: cream lining over the header and the corner posts
   B.box([XF - 0.05, (WS_Y1 + WIN_Y1) / 2 + 0.02, 0], [0.02, WIN_Y1 - WS_Y1 + 0.04, BUS.width - 0.14], CREAM);
   for (const z of [-HW + 0.1, HW - 0.1]) B.box([XF - 0.05, (WS_Y0 + WS_Y1) / 2, z], [0.02, WS_Y1 - WS_Y0, 0.08], CREAM);
-  // safety kit: a fire extinguisher on its bracket by the emergency door, a first-aid box on the front wall
+  // safety kit: a fire extinguisher on its bracket at the back, a first-aid box on the rear wall
   {
     const ex = X0 + 0.2;
     const ez = -0.85;
@@ -320,7 +319,7 @@ function buildBody() {
     B.beam([ex + 0.02, FL + 0.56, ez + 0.03], [ex + 0.09, FL + 0.2, ez + 0.08], 0.022, '#1B1D21', true); // hose
     B.box([ex - 0.02, FL + 0.3, ez], [0.02, 0.06, 0.2], '#3A3E46'); // bracket strap
     B.box([ex, FL + 0.3, ez], [0.16, 0.08, 0.16], '#3A3E46');
-    // first-aid box on the rear wall beside the emergency door
+    // first-aid box on the rear wall
     const fz = 0.78;
     B.rbox([X0 + 0.13, 1.3, fz], [0.12, 0.24, 0.32], '#F4F2EC', undefined, true);
     B.box([X0 + 0.195, 1.3, fz], [0.01, 0.15, 0.045], '#D0262E');
@@ -375,7 +374,7 @@ function buildBody() {
   B.rbox([5.42, 0.6, 0], [0.2, 0.26, BUS.width - 0.02], BLACK, undefined, true);
   for (const z of [-0.7, 0.7]) B.box([5.52, 0.5, z], [0.04, 0.06, 0.1], '#C8202A');
 
-  // ---------- rear: emergency door with a window, two rear windows, lamps, bumper ----------
+  // ---------- rear: a plain back wall with three windows, lamps, bumper ----------
   const RW: Span = [1.62, 2.36];
   B.box([X0, (SKIRT + RW[0]) / 2, 0], [0.08, RW[0] - SKIRT, BUS.width], YEL);
   B.box([X0, (RW[1] + WALL_TOP) / 2, 0], [0.08, WALL_TOP - RW[1] + 0.02, BUS.width], YEL);
@@ -385,11 +384,6 @@ function buildBody() {
     for (const y of RW) B.box([X0 - 0.03, y, (a + b) / 2], [0.03, 0.04, b - a + 0.04], BLACK);
     for (const z of [a, b]) B.box([X0 - 0.03, (RW[0] + RW[1]) / 2, z], [0.03, RW[1] - RW[0] + 0.04, 0.04], BLACK);
   }
-  // door seams, hinges and the red handle
-  for (const z of [-0.45, 0.45]) B.box([X0 - 0.045, (0.5 + 2.46) / 2, z], [0.02, 1.96, 0.03], BLACK);
-  for (const y of [0.5, 2.46]) B.box([X0 - 0.045, y, 0], [0.02, 0.03, 0.93], BLACK);
-  for (const y of [0.85, 1.9]) B.box([X0 - 0.06, y, -0.47], [0.04, 0.14, 0.05], '#3A3E46');
-  B.rbox([X0 - 0.07, 1.35, 0.3], [0.06, 0.06, 0.24], '#D23A3A', undefined, true);
   for (const s of [-1, 1]) {
     B.rbox([X0 - 0.03, 1.0, s * 0.9], [0.05, 0.62, 0.3], BLACK, undefined, true);
     B.cyl([X0 - 0.06, 1.2, s * 0.9], [0.18, 0.02, 0.18], '#C8202A', [0, 0, Math.PI / 2], 14);
@@ -397,13 +391,15 @@ function buildBody() {
     B.cyl([X0 - 0.06, 0.8, s * 0.9], [0.12, 0.02, 0.12], '#F4F2EA', [0, 0, Math.PI / 2], 12);
   }
   B.rbox([X0 - 0.1, 0.58, 0], [0.18, 0.26, BUS.width - 0.02], BLACK, undefined, true);
-  // inside: cream lining of the back wall, a red bar across the emergency door
+  // inside: cream lining of the back wall
   B.box([X0 + 0.06, (FL + RW[0]) / 2, 0], [0.02, RW[0] - FL, BUS.width - 0.14], CREAM);
   B.box([X0 + 0.06, (RW[1] + WALL_TOP) / 2, 0], [0.02, WALL_TOP - RW[1], BUS.width - 0.14], CREAM);
-  B.beam([X0 + 0.1, 1.4, -0.38], [X0 + 0.1, 1.4, 0.38], 0.04, '#D23A3A', true);
 
   // ---------- benches ----------
   for (const x of BUS.rowX) for (const s of [-1, 1]) bench(B, x, s * (HW - 0.09 - 0.38), s);
+  // the back row is one full-width bench: a normal seat closes the aisle at the rear wall
+  const inner = HW - 0.09 - 0.76;
+  bench(B, BUS.rowX[BUS.rowX.length - 1], 0, 1, inner * 2);
 
   // ---------- driver area ----------
   const [dx, , dz] = BUS.driver;
@@ -509,19 +505,6 @@ function letterTexture(key: string, text: string, px: number, w = 1024, h = 128)
   });
 }
 
-/** «مخرج طوارئ» label of the rear emergency door. */
-function exitTexture() {
-  return canvasTexture('bus:exit', 256, 64, (ctx, w, h) => {
-    ctx.fillStyle = '#C62828';
-    ctx.fillRect(0, 0, w, h);
-    ctx.font = `700 40px ${FONT_FAMILY}`;
-    ctx.fillStyle = '#FFFFFF';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('مخرج طوارئ', w / 2, h / 2 + 3);
-  });
-}
-
 const RED_OFF = '#5A1A1D';
 const AMB_OFF = '#7A5212';
 const NAME_X = 0.9; // centre of the side lettering (between the door and the rear wheel)
@@ -540,7 +523,6 @@ export function BusModel({ door = 'closed', stopArm = false, interior = true, li
       name: decal(letterTexture('bus3:name', 'مدرسة الراشد', 104)),
       kind: decal(letterTexture('bus3:kind', 'حافلة مدرسية', 92)),
       sign: new THREE.MeshBasicMaterial({ map: busFrontSignTexture(), toneMapped: false }),
-      exit: new THREE.MeshBasicMaterial({ map: exitTexture(), toneMapped: false }),
       plate: new THREE.MeshBasicMaterial({ map: plateTexture(7), toneMapped: false }),
       stop: new THREE.MeshBasicMaterial({ map: stopTexture(false), transparent: true, side: THREE.DoubleSide, toneMapped: false, alphaTest: 0.3 }),
     };
@@ -639,13 +621,6 @@ export function BusModel({ door = 'closed', stopArm = false, interior = true, li
       </mesh>
       <mesh position={[X0 - 0.052, ly, 0]} rotation-y={-Math.PI / 2} material={mats.sign}>
         <planeGeometry args={[1.02, 0.25]} />
-      </mesh>
-      <mesh position={[X0 - 0.06, 1.5, 0]} rotation-y={-Math.PI / 2} material={mats.exit}>
-        <planeGeometry args={[0.64, 0.16]} />
-      </mesh>
-      {/* the same label inside, over the emergency door */}
-      <mesh position={[X0 + 0.09, 2.47, 0]} rotation-y={Math.PI / 2} material={mats.exit}>
-        <planeGeometry args={[0.56, 0.14]} />
       </mesh>
       {/* plates */}
       <mesh position={[XN + 0.025, 0.6, 0]} rotation-y={Math.PI / 2} material={mats.plate}>

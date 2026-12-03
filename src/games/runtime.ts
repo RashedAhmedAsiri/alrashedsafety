@@ -1,13 +1,16 @@
 // The smartboard games runtime: one offscreen canvas (1280 x 744) that the classroom smartboard shows as its
 // texture while the app is in "games" mode. Screens: the games grid → a game's intro card → the game → the
-// result card (stars + the safety rule). The board mesh forwards pointer events (its UV → canvas pixels) and
-// the classroom frame loop calls tick(dt). Alrashed reacts to good / bad moves with his face and a gesture.
+// result card (stars + the safety rule). Games are real-time pixel-art games: each draws on a 320 x 186 canvas
+// that is scaled 4x here with nearest-neighbour sampling, and reads the arrows / space or the on-screen pad
+// (a D-pad bottom left, a jump / action button bottom right). The board mesh forwards pointer events (its UV →
+// canvas pixels) and keys; the classroom frame loop calls tick(dt). Alrashed reacts to good / bad moves.
 import { playSfx } from '../audio/sfx';
 import { useApp } from '../core/store';
 import { useStage } from '../core/stage';
 import type { Expression, RobotClip, SfxName } from '../core/types';
 import { BAR, GH, GW, type GameApi, type GameDef, type GameInstance } from './types';
-import { INK, PAPER, button, check, circle, cross, fillRR, heart, hit, shade, star, text, wrap, type Box, type G } from './draw';
+import { INK, PAPER, button, check, circle, cross, fillRR, heart, hit, rr as rrPath, shade, star, text, wrap, type Box, type G } from './draw';
+import { PH, PW, type Btn, type Input } from './pixel';
 import { GAMES } from './list';
 
 type Screen = 'menu' | 'intro' | 'play' | 'result';
@@ -21,13 +24,32 @@ interface Popup {
 }
 
 const TITLE = 'أَلْعَابُ السَّلَامَةِ خَارِجَ الْمَدْرَسَةِ';
-const COLS = 4;
-const ROWS = 3;
+const COLS = 2;
+const ROWS = 2;
+/** Thumbnail canvas size (low-res pixels); drawn 4x on the tiles. */
+const IW = 142;
+const IH = 50;
+
+const KEYMAP: Record<string, Btn> = {
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  w: 'up',
+  s: 'down',
+  a: 'left',
+  d: 'right',
+  ' ': 'a',
+  Enter: 'a',
+};
+/** On-screen pad (canvas pixels): a D-pad bottom left, the action button bottom right. */
+const PAD = { x: 120, y: GH - 118, r: 96 };
+const ABTN = { x: GW - 116, y: GH - 112, r: 70 };
 
 function tileBox(i: number): Box {
   const x0 = 40;
-  const y0 = 112;
-  const gap = 20;
+  const y0 = 108;
+  const gap = 24;
   const w = (GW - x0 * 2 - gap * (COLS - 1)) / COLS;
   const h = (GH - y0 - 28 - gap * (ROWS - 1)) / ROWS;
   const col = i % COLS;
@@ -54,12 +76,25 @@ class Runtime {
   private screenT = 0;
   private popups: Popup[] = [];
   private toastMsg: { msg: string; color: string; t: number } | null = null;
-  private result = { score: 0, max: 1, stars: 0 };
+  private result = { score: 0, max: 1, stars: 0, won: false };
   private pressed: string | null = null;
   private hover = -1;
   private faceUntil = 0;
   /** Bumped on every drawn frame so the board texture knows to upload. */
   version = 0;
+  private lo: HTMLCanvasElement | null = null;
+  private lg: CanvasRenderingContext2D | null = null;
+  private ico: HTMLCanvasElement | null = null;
+  private keys = new Set<Btn>();
+  private hits = new Set<Btn>();
+  /** Pointer id → the pad button it holds. */
+  private padHeld = new Map<number, Btn>();
+  /** The on-screen pad shows on touch screens, or once the board is tapped during a game; keys hide it. */
+  private padOn = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+  private input: Input = {
+    held: (b) => this.keys.has(b) || [...this.padHeld.values()].includes(b),
+    hit: (b) => this.hits.delete(b),
+  };
 
   ensure(): HTMLCanvasElement {
     if (!this.canvas) {
@@ -67,6 +102,13 @@ class Runtime {
       this.canvas.width = GW;
       this.canvas.height = GH;
       this.g = this.canvas.getContext('2d');
+      this.lo = document.createElement('canvas');
+      this.lo.width = PW;
+      this.lo.height = PH;
+      this.lg = this.lo.getContext('2d');
+      this.ico = document.createElement('canvas');
+      this.ico.width = IW;
+      this.ico.height = IH;
     }
     return this.canvas;
   }
@@ -92,26 +134,29 @@ class Runtime {
     this.pressed = null;
     this.popups = [];
     this.toastMsg = null;
+    this.keys.clear();
+    this.hits.clear();
+    this.padHeld.clear();
   }
 
   private start() {
     if (!this.def) return;
     const api: GameApi = {
       sfx: (n: SfxName, v?: number) => sfx(n, v),
-      good: (x = GW / 2, y = GH / 2, label = '') => {
-        this.popups.push({ x, y, label, color: '#22B573', t: 0, kind: 'good' });
+      good: (x = PW / 2, y = PH / 2, label = '') => {
+        this.popups.push({ x: x * 4, y: y * 4, label, color: '#22B573', t: 0, kind: 'good' });
         sfx('chime', 0.5);
         this.react('happy');
       },
-      bad: (x = GW / 2, y = GH / 2, label = '') => {
-        this.popups.push({ x, y, label, color: '#E5484D', t: 0, kind: 'bad' });
+      bad: (x = PW / 2, y = PH / 2, label = '') => {
+        this.popups.push({ x: x * 4, y: y * 4, label, color: '#E5484D', t: 0, kind: 'bad' });
         sfx('thud', 0.6);
         this.react('worried', 'headShake');
       },
       toast: (msg, color = INK) => {
         this.toastMsg = { msg, color, t: 0 };
       },
-      end: (score, max) => this.finish(score, max),
+      end: (score, max, won) => this.finish(score, max, won),
       rnd: (a, b) => a + Math.random() * (b - a),
       pick: (arr) => arr[Math.floor(Math.random() * arr.length)],
     };
@@ -120,11 +165,12 @@ class Runtime {
     sfx('whoosh', 0.5);
   }
 
-  private finish(score: number, max: number) {
+  private finish(score: number, max: number, won = true) {
     if (this.screen !== 'play') return;
     const k = max > 0 ? score / max : 0;
-    const stars = k >= 0.9 ? 3 : k >= 0.6 ? 2 : k >= 0.3 ? 1 : 0;
-    this.result = { score, max, stars };
+    let stars = k >= 0.9 ? 3 : k >= 0.6 ? 2 : k >= 0.3 ? 1 : 0;
+    if (!won) stars = Math.min(stars, 1);
+    this.result = { score, max, stars, won };
     this.go('result');
     if (stars >= 2) {
       sfx('cheer', 0.5);
@@ -156,7 +202,10 @@ class Runtime {
       this.faceUntil = 0;
       useApp.getState().set({ expression: 'smile' });
     }
-    if (this.screen === 'play' && this.inst) this.inst.update(dt);
+    if (this.screen === 'play' && this.inst) {
+      this.inst.update(dt, this.input);
+      this.hits.clear();
+    }
     for (const p of this.popups) p.t += dt;
     this.popups = this.popups.filter((p) => p.t < 1);
     if (this.toastMsg) {
@@ -175,15 +224,20 @@ class Runtime {
     if (this.screen === 'menu') this.drawMenu(g);
     else if (this.screen === 'intro') this.drawIntro(g);
     else if (this.screen === 'play' && this.inst && this.def) {
-      g.save();
-      this.inst.draw(g, this.t);
-      g.restore();
-      // soft vignette so every scene reads like a lit screen
-      const v = g.createRadialGradient(GW / 2, GH / 2, GH * 0.45, GW / 2, GH / 2, GW * 0.75);
-      v.addColorStop(0, 'rgba(0,0,0,0)');
-      v.addColorStop(1, 'rgba(0,0,0,0.22)');
-      g.fillStyle = v;
-      g.fillRect(0, 0, GW, GH);
+      const lg = this.lg!;
+      lg.save();
+      lg.imageSmoothingEnabled = false;
+      this.inst.draw(lg, this.t);
+      lg.restore();
+      g.imageSmoothingEnabled = false;
+      g.drawImage(this.lo!, 0, 0, GW, GH);
+      g.imageSmoothingEnabled = true;
+      if (this.inst.drawHi) {
+        g.save();
+        this.inst.drawHi(g, this.t);
+        g.restore();
+      }
+      if (this.padOn) this.drawPad(g);
       this.drawBar(g);
       this.drawPopups(g);
     } else if (this.screen === 'result') this.drawResult(g);
@@ -216,17 +270,11 @@ class Runtime {
       const dy = pressed ? 4 : 0;
       fillRR(g, b.x, b.y + 8, b.w, b.h, 26, shade(d.color, -0.3));
       fillRR(g, b.x, b.y + dy, b.w, b.h, 26, '#FFFFFF');
-      fillRR(g, b.x + 10, b.y + 10 + dy, b.w - 20, b.h * 0.6, 20, shade(d.color, 0.55));
-      g.save();
-      g.beginPath();
-      g.rect(b.x + 10, b.y + 10 + dy, b.w - 20, b.h * 0.6);
-      g.clip();
-      d.icon(g, b.x + b.w / 2, b.y + 10 + dy + b.h * 0.3, b.h * 0.25);
-      g.restore();
-      text(g, d.title, b.x + b.w / 2, b.y + b.h * 0.82 + dy, 27, INK, 700);
+      this.thumb(g, d, b.x + (b.w - IW * 4) / 2, b.y + 10 + dy);
+      text(g, d.title, b.x + b.w / 2, b.y + b.h - 38 + dy, 34, INK, 700);
       // number badge
-      circle(g, b.x + b.w - 26, b.y + 28 + dy, 19, d.color);
-      text(g, String(i + 1), b.x + b.w - 26, b.y + 30 + dy, 22, '#fff');
+      circle(g, b.x + b.w - 34, b.y + 36 + dy, 24, d.color);
+      text(g, String(i + 1), b.x + b.w - 34, b.y + 38 + dy, 28, '#fff');
       g.restore();
     });
   }
@@ -242,15 +290,11 @@ class Runtime {
     g.globalAlpha = k;
     fillRR(g, 110, 58, GW - 220, GH - 100, 40, shade(d.color, -0.3));
     fillRR(g, 110, 50, GW - 220, GH - 100, 40, PAPER);
-    fillRR(g, GW / 2 - 150, 80, 300, 200, 30, shade(d.color, 0.55));
-    g.save();
-    g.beginPath();
-    g.rect(GW / 2 - 150, 80, 300, 200);
-    g.clip();
-    d.icon(g, GW / 2, 180, 80);
-    g.restore();
-    text(g, d.title, GW / 2, 330, 52, INK, 700);
-    wrap(g, d.how, GW / 2, 400, 880, 31, '#3E4C63', 500);
+    this.thumb(g, d, GW / 2 - IW * 2, 76);
+    text(g, d.title, GW / 2, 322, 50, INK, 700);
+    const yy = 378 + wrap(g, d.how, GW / 2, 378, 900, 29, '#3E4C63', 500);
+    fillRR(g, GW / 2 - 440, Math.max(yy, 440) + 4, 880, 58, 18, shade(d.color, 0.72));
+    text(g, d.keys, GW / 2, Math.max(yy, 440) + 34, 26, shade(d.color, -0.45), 700);
     button(g, BTN.start, 'اِبْدَأْ', '#22B573', this.pressed === 'start', 38);
     button(g, BTN.back, 'رُجُوعٌ', '#8A94A6', this.pressed === 'back', 34);
     g.restore();
@@ -259,10 +303,10 @@ class Runtime {
   private drawResult(g: G) {
     const d = this.def!;
     this.background(g, d.color);
-    const { stars, score, max } = this.result;
+    const { stars, score, won } = this.result;
     fillRR(g, 110, 38, GW - 220, GH - 70, 40, shade(d.color, -0.3));
     fillRR(g, 110, 30, GW - 220, GH - 70, 40, PAPER);
-    const title = stars === 3 ? 'مُمْتَازٌ! أَنْتَ بَطَلُ السَّلَامَةِ' : stars === 2 ? 'أَحْسَنْتَ!' : stars === 1 ? 'جَيِّدٌ، تَقْدِرُ أَفْضَلَ' : 'حَاوِلْ مَرَّةً أُخْرَى';
+    const title = !won ? 'انْتَهَتِ الْمُحَاوَلَاتُ! حَاوِلْ مَرَّةً أُخْرَى' : stars === 3 ? 'مُمْتَازٌ! أَنْتَ بَطَلُ السَّلَامَةِ' : stars === 2 ? 'أَحْسَنْتَ! وَصَلْتَ بِسَلَامٍ' : 'وَصَلْتَ! تَقْدِرُ أَفْضَلَ';
     text(g, title, GW / 2, 100, 50, INK, 700);
     for (let i = 0; i < 3; i++) {
       const appear = Math.min(1, Math.max(0, (this.screenT - 0.2 - i * 0.25) / 0.25));
@@ -272,7 +316,7 @@ class Runtime {
       star(g, x, 215 + (i === 1 ? -18 : 0), 66, '#E2D9C3');
       if (on && appear > 0) star(g, x, 215 + (i === 1 ? -18 : 0), r, '#FFC93C');
     }
-    text(g, `${score} مِنْ ${max}`, GW / 2, 318, 40, '#3E4C63', 700);
+    text(g, `النِّقَاطُ: ${score}`, GW / 2, 318, 40, '#3E4C63', 700);
     fillRR(g, 200, 360, GW - 400, 210, 26, shade(d.color, 0.7));
     text(g, 'تَذَكَّرْ', GW / 2, 398, 30, shade(d.color, -0.35), 700);
     wrap(g, d.lesson, GW / 2, 448, GW - 480, 31, INK, 500);
@@ -300,23 +344,70 @@ class Runtime {
       text(g, String(h.score), x + 50, BAR / 2 + 2, 32, '#FFFFFF', 700);
       x += 110;
     }
-    if (h.time !== undefined) {
-      circle(g, x + 12, BAR / 2, 17, '#FFFFFF');
-      g.strokeStyle = INK;
-      g.lineWidth = 3;
-      g.beginPath();
-      g.moveTo(x + 12, BAR / 2);
-      g.lineTo(x + 12, BAR / 2 - 11);
-      g.moveTo(x + 12, BAR / 2);
-      g.lineTo(x + 20, BAR / 2 + 3);
-      g.stroke();
-      text(g, String(Math.max(0, Math.ceil(h.time))), x + 55, BAR / 2 + 2, 32, h.time < 5 ? '#FF8A8A' : '#FFFFFF', 700);
-      x += 110;
+    if (h.level !== undefined) {
+      fillRR(g, x, BAR / 2 - 20, 150, 40, 20, '#3E4C63');
+      text(g, `الْمَرْحَلَةُ ${h.level}`, x + 75, BAR / 2 + 2, 24, '#FFD24A', 700);
+      x += 170;
     }
     if (h.progress !== undefined) {
       fillRR(g, x, BAR / 2 - 10, 260, 20, 10, '#4B5568');
       fillRR(g, x, BAR / 2 - 10, Math.max(20, 260 * Math.min(1, h.progress)), 20, 10, '#2BD46B');
     }
+  }
+
+  /** A game's pixel thumbnail, 4x, with a rounded frame. */
+  private thumb(g: G, d: GameDef, x: number, y: number) {
+    const c = this.ico!;
+    const ig = c.getContext('2d')!;
+    ig.save();
+    ig.imageSmoothingEnabled = false;
+    ig.clearRect(0, 0, IW, IH);
+    d.icon(ig, this.t);
+    ig.restore();
+    g.save();
+    rrPath(g, x, y, IW * 4, IH * 4, 20);
+    g.clip();
+    g.imageSmoothingEnabled = false;
+    g.drawImage(c, x, y, IW * 4, IH * 4);
+    g.restore();
+    g.imageSmoothingEnabled = true;
+  }
+
+  private drawPad(g: G) {
+    const held = (b: Btn) => this.input.held(b);
+    g.save();
+    g.globalAlpha = 0.42;
+    circle(g, PAD.x, PAD.y, PAD.r, 'rgba(20,24,32,0.55)');
+    const arrow = (b: Btn, ang: number) => {
+      const r0 = PAD.r * 0.62;
+      const cx = PAD.x + Math.cos(ang) * r0;
+      const cy = PAD.y + Math.sin(ang) * r0;
+      circle(g, cx, cy, 30, held(b) ? '#FFD24A' : 'rgba(255,255,255,0.85)');
+      g.fillStyle = '#1E2A3B';
+      g.beginPath();
+      g.moveTo(cx + Math.cos(ang) * 14, cy + Math.sin(ang) * 14);
+      g.lineTo(cx + Math.cos(ang + 2.3) * 13, cy + Math.sin(ang + 2.3) * 13);
+      g.lineTo(cx + Math.cos(ang - 2.3) * 13, cy + Math.sin(ang - 2.3) * 13);
+      g.fill();
+    };
+    arrow('right', 0);
+    arrow('down', Math.PI / 2);
+    arrow('left', Math.PI);
+    arrow('up', -Math.PI / 2);
+    circle(g, ABTN.x, ABTN.y, ABTN.r, held('a') ? '#FFD24A' : 'rgba(255,107,61,0.9)');
+    text(g, 'A', ABTN.x, ABTN.y + 3, 50, '#FFFFFF', 700);
+    g.restore();
+  }
+
+  /** Which pad button is at a canvas point (null when none). */
+  private padAt(x: number, y: number): Btn | null {
+    const dx = x - PAD.x;
+    const dy = y - PAD.y;
+    if (dx * dx + dy * dy < (PAD.r + 20) ** 2 && dx * dx + dy * dy > 16 * 16) {
+      return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
+    }
+    if ((x - ABTN.x) ** 2 + (y - ABTN.y) ** 2 < (ABTN.r + 20) ** 2) return 'a';
+    return null;
   }
 
   private drawPopups(g: G) {
@@ -347,23 +438,45 @@ class Runtime {
     }
   }
 
-  /** Pointer in canvas pixels. */
-  pointer(type: 'down' | 'move' | 'up', x: number, y: number) {
+  /** Pointer in canvas pixels; id tells fingers apart on a touch board. */
+  pointer(type: 'down' | 'move' | 'up', x: number, y: number, id = 0) {
+    if (this.screen === 'play') {
+      // on-screen pad
+      if (type === 'down') {
+        this.padOn = true;
+        const b = this.padAt(x, y);
+        if (b) {
+          this.padHeld.set(id, b);
+          this.hits.add(b);
+          return;
+        }
+      } else if (type === 'move') {
+        if (this.padHeld.has(id)) {
+          const b = this.padAt(x, y);
+          const was = this.padHeld.get(id);
+          if (b && b !== was) {
+            this.padHeld.set(id, b);
+            this.hits.add(b);
+          }
+        }
+        return;
+      } else if (this.padHeld.has(id)) {
+        this.padHeld.delete(id);
+        return;
+      }
+    }
     if (type === 'move') {
       if (this.screen === 'menu') this.hover = GAMES.findIndex((_, i) => hit(tileBox(i), x, y));
-      if (this.screen === 'play') this.inst?.move?.(x, y);
       return;
     }
     const target = this.targetAt(x, y);
     if (type === 'down') {
       this.pressed = target;
-      if (this.screen === 'play' && !target) this.inst?.down?.(x, y);
       return;
     }
     // up
     const was = this.pressed;
     this.pressed = null;
-    if (this.screen === 'play' && !was) this.inst?.up?.(x, y);
     if (!target || target !== was) return;
     sfx('pop', 0.7);
     if (target.startsWith('tile')) {
@@ -373,11 +486,33 @@ class Runtime {
     else if (target === 'back' || target === 'list' || target === 'exit') this.openMenu();
   }
 
-  key(k: string) {
-    if (this.screen === 'play') this.inst?.key?.(k);
-    else if (k === 'Enter' || k === ' ') {
+  /** Keyboard: down / up. Arrows + WASD move, space / Enter = action. */
+  key(k: string, down = true) {
+    const b = KEYMAP[k.length === 1 ? k.toLowerCase() : k] ?? KEYMAP[k];
+    if (this.screen === 'play') {
+      if (k === 'Escape' && down) return this.openMenu();
+      if (!b) return;
+      this.padOn = false;
+      if (down) {
+        if (!this.keys.has(b)) this.hits.add(b);
+        this.keys.add(b);
+      } else this.keys.delete(b);
+      return;
+    }
+    if (!down) return;
+    if (k === 'Enter' || k === ' ') {
       if (this.screen === 'intro' || this.screen === 'result') this.start();
     } else if (k === 'Escape') this.openMenu();
+    else if (this.screen === 'menu' && /^[1-4]$/.test(k)) {
+      this.def = GAMES[Number(k) - 1];
+      if (this.def) this.go('intro');
+    }
+  }
+
+  /** Let go of every key (window blur). */
+  releaseAll() {
+    this.keys.clear();
+    this.padHeld.clear();
   }
 
   private targetAt(x: number, y: number): string | null {

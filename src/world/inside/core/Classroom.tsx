@@ -408,17 +408,26 @@ function GamesScreen() {
     return { tex: t, m: new THREE.MeshBasicMaterial({ map: t, toneMapped: false }) };
   }, []);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
+    const KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'Enter', 'Escape', '1', '2', '3', '4', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D'];
+    const onKey = (e: KeyboardEvent, down: boolean) => {
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return;
-      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'Enter', 'Escape', '1', '2', '3'].includes(e.key)) {
+      if (KEYS.includes(e.key)) {
         e.preventDefault();
-        games.key(e.key);
+        if (!(down && e.repeat)) games.key(e.key, down);
       }
     };
-    window.addEventListener('keydown', onKey);
+    const onDown = (e: KeyboardEvent) => onKey(e, true);
+    const onUp = (e: KeyboardEvent) => onKey(e, false);
+    const onBlur = () => games.releaseAll();
+    window.addEventListener('keydown', onDown);
+    window.addEventListener('keyup', onUp);
+    window.addEventListener('blur', onBlur);
     return () => {
-      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onDown);
+      window.removeEventListener('keyup', onUp);
+      window.removeEventListener('blur', onBlur);
+      games.releaseAll();
       tex.dispose();
       m.dispose();
     };
@@ -430,7 +439,7 @@ function GamesScreen() {
   const at = (e: ThreeEvent<PointerEvent>, type: 'down' | 'move' | 'up') => {
     if (!e.uv) return;
     e.stopPropagation();
-    games.pointer(type, e.uv.x * GW, (1 - e.uv.y) * GH);
+    games.pointer(type, e.uv.x * GW, (1 - e.uv.y) * GH, e.pointerId);
   };
   return (
     <mesh

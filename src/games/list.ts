@@ -1,16 +1,8 @@
-// The smartboard games, in menu order (first = top right). Every game is about safety OUTSIDE school.
+// The smartboard games, in menu order (first = top right). Real-time pixel games, all about safety OUTSIDE school.
 import type { GameDef } from './types';
-import { crossing } from './list/crossing';
-import { pedLightGame } from './list/pedLight';
-import { sortGame } from './list/sort';
-import { busGame } from './list/bus';
+import { streetGame } from './list/street';
 import { busStopGame } from './list/busStop';
-import { strangerGame } from './list/stranger';
-import { weatherGame } from './list/weather';
-import { spotGame } from './list/spot';
-import { routeGame } from './list/route';
-import { memoryGame } from './list/memory';
-import { drivewaysGame } from './list/driveways';
-import { rainGame } from './list/rain';
+import { rainRunGame } from './list/rainRun';
+import { safeWayGame } from './list/safeWay';
 
-export const GAMES: GameDef[] = [crossing, pedLightGame, busStopGame, busGame, drivewaysGame, strangerGame, sortGame, spotGame, routeGame, weatherGame, rainGame, memoryGame];
+export const GAMES: GameDef[] = [streetGame, busStopGame, rainRunGame, safeWayGame];
