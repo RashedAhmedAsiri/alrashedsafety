@@ -5,7 +5,8 @@ import { ArrowRight, AudioLines, Ear, Ellipsis, Footprints, Hand, LayoutGrid, Mi
 import { useApp } from '../core/store';
 import { COLORS, MODE_COLORS, STATUS_COLORS, STATUS_LABELS } from '../core/theme';
 import type { Status } from '../core/types';
-import { askByVoice, askText, backToMenu, endCall, startCall, stopAll } from '../engine/conversation';
+import { askByVoice, askText, backToMenu, endCall, resetGames, startCall, stopAll } from '../engine/conversation';
+import { games } from '../games/runtime';
 import { ToyButton } from './ToyButton';
 import { UI_TEXT } from './labels';
 import { useUiLocal } from './uiStore';
@@ -26,8 +27,9 @@ const SETTINGS_COLOR = '#3E4C63';
 function StatusPill() {
   const status = useApp((s) => s.status);
   const Icon = STATUS_ICONS[status];
+  const inGames = useApp((s) => s.mode === 'games');
   return (
-    <ToyButton color={STATUS_COLORS[status]} fg="#fff" className="status" label={UI_TEXT.stop} onPress={() => stopAll()} data={{ ui: 'status', status }}>
+    <ToyButton color={STATUS_COLORS[status]} fg="#fff" className="status" label={UI_TEXT.stop} onPress={() => (inGames ? resetGames() : stopAll())} data={{ ui: 'status', status }}>
       <span className="status-ico">
         <Icon key={status} size={26} strokeWidth={2.5} />
       </span>
@@ -145,25 +147,35 @@ export function Hud() {
           </ToyButton>
         </div>
       </div>
-      <CallCluster />
-      {!examRunning && <QuestionBox color={color} />}
-      <div className="hud-bl hud-in" style={{ '--i': 4 } as CSSProperties}>
-        <div className={`hud-out${examRunning ? ' is-hidden' : ''}`}>
-          <ToyButton
-            color={color}
-            className="btn-big"
-            label={UI_TEXT.scenarios}
-            sound="pop"
-            onPress={() => {
-              setUi({ scenariosOpen: true, settingsOpen: false });
-              useUiLocal.getState().set({ mapOpen: false });
-            }}
-            data={{ ui: 'scenarios' }}
-          >
+      {mode === 'games' ? (
+        <div className="hud-bl hud-in" style={{ '--i': 4 } as CSSProperties}>
+          <ToyButton color={color} className="btn-big" label="الْأَلْعَابُ" sound="pop" onPress={() => games.openMenu()} data={{ ui: 'games-grid' }}>
             <LayoutGrid size={36} strokeWidth={2.5} />
           </ToyButton>
         </div>
-      </div>
+      ) : (
+        <>
+          <CallCluster />
+          {!examRunning && <QuestionBox color={color} />}
+          <div className="hud-bl hud-in" style={{ '--i': 4 } as CSSProperties}>
+            <div className={`hud-out${examRunning ? ' is-hidden' : ''}`}>
+              <ToyButton
+                color={color}
+                className="btn-big"
+                label={UI_TEXT.scenarios}
+                sound="pop"
+                onPress={() => {
+                  setUi({ scenariosOpen: true, settingsOpen: false });
+                  useUiLocal.getState().set({ mapOpen: false });
+                }}
+                data={{ ui: 'scenarios' }}
+              >
+                <LayoutGrid size={36} strokeWidth={2.5} />
+              </ToyButton>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

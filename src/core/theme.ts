@@ -9,6 +9,7 @@ export const COLORS = {
   short: '#FFAA1F',
   creative: '#8B5CF6',
   exam: '#F0476B',
+  games: '#FF6B3D',
   teal: '#14B8A6',
   grey: '#8A94A6',
 } as const;
@@ -19,6 +20,7 @@ export const MODE_COLORS: Record<ModeId, string> = {
   short: COLORS.short,
   creative: COLORS.creative,
   exam: COLORS.exam,
+  games: COLORS.games,
 };
 
 export const STATUS_COLORS: Record<Status, string> = {

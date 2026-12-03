@@ -11,6 +11,7 @@ export const MODE_TEXT: Record<ModeId, { title: string; desc: string }> = {
   short: { title: "نصائح قصيرة", desc: "مواقف سريعة وإجابات ذكية" },
   creative: { title: "الوضع الإبداعي", desc: "تحدث مع الروبوت بحرية" },
   exam: { title: "التقييم", desc: "اختبر معلوماتك في السلامة" },
+  games: { title: "الألعاب", desc: "ألعاب ممتعة عن السلامة خارج المدرسة" },
 };
 
 /** Student switch (plan). */

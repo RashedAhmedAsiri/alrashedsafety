@@ -1,7 +1,7 @@
 import { cutscene } from '../api';
 import type { ActorHandle, CutsceneCtx } from '../api';
 import type { Vec3 } from '../../core/types';
-import { BL, BUS_POS, BUS_ROT, W, boy, bus, driverPos, fillSeats, fwd, seat, sitDown, standUp, wayOut } from './bus.shared';
+import { BL, BUS_POS, BUS_ROT, W, boy, bus, driverPos, fillSeats, fwd, onGround, seat, sitDown, standUp } from './bus.shared';
 
 // Getting off the bus at the stop. The bus is parked the whole time; Alrashed stays in the driver's seat.
 // The bus is full: ten boys sit at the windows (they stay), five (S1..S5) sit on the aisle halves of the first
@@ -34,21 +34,62 @@ const DOOR: Cam = { pos: [1.9, 1.45, 3.7], look: [3.45, 0.95, 1.0], fov: 52 };
 const at = (c: CutsceneCtx, p: Vec3) => bus(c, p[0], p[1], p[2]);
 const camBus = (c: CutsceneCtx, s: Cam, dur = 0) => c.cam({ pos: at(c, s.pos), look: at(c, s.look), fov: s.fov, dur });
 
-/** One boy: up from his seat, along the aisle, down the steps (holding the rail), then straight to his spot.
+/** The way down the steps, bus-local [x, y, z]: across each tread to its nosing, then a short drop onto the next
+ * one (so the body goes down one step at a time instead of sliding down a ramp), then a last step onto the curb. */
+function stepsDown(): Vec3[] {
+  const x = BL.doorTop[0];
+  const pts: Vec3[] = [[x, BL.floor, 0.46]];
+  for (const [, z, y] of BL.steps) {
+    pts.push([x, y, z - 0.04]); // foot lands on the tread
+    pts.push([x, y, z + 0.08]); // shuffle to its front edge
+  }
+  return pts;
+}
+
+/** One boy: stands, shoulders his bag, waits for the aisle to be clear, walks to the front, stops at the top of the
+ * steps, goes down one step at a time with his right hand on the rail and his eyes on his feet, steps onto the
+ * curb, keeps walking straight away from the bus (out of the danger zone) and only then turns to his spot.
+ * `ready` resolves when the boy ahead has reached the top of the steps; `onTop` tells the next one.
  * With `stop`, he first steps to that spot by the curb and waits for `gate` before going on. */
-async function getOff(c: CutsceneCtx, b: ActorHandle, row: number, i: number, stop?: { at: Vec3; arrived: () => void; gate: Promise<void> }) {
+async function getOff(
+  c: CutsceneCtx,
+  b: ActorHandle,
+  row: number,
+  side: -1 | 1,
+  i: number,
+  ready: Promise<void>,
+  onTop: () => void,
+  stop?: { at: Vec3; arrived: () => void; gate: Promise<void> },
+) {
+  await ready;
   standUp(b);
+  b.lookAt(at(c, [BL.doorTop[0], BL.floor + 1.0, BL.doorTop[1]]));
+  await c.wait(0.35);
   b.flag('backpack', true); // bag on, from under the seat
-  await b.walkTo([at(c, [BL.rowX[row], BL.floor, 0.0]), at(c, [2.75, BL.floor, 0.05])], { speed: 0.9 });
-  const out = wayOut(c);
-  await b.walkTo(out, { speed: 0.6, clip: 'climbSteps' });
-  const o = out[out.length - 1];
+  await c.wait(0.25);
+  // a short sidestep into the aisle, then forward
+  await b.walkTo(at(c, [BL.rowX[row] + 0.08, BL.floor, side * 0.12]), { speed: 0.55 });
+  b.lookAt(null);
+  await b.walkTo([at(c, [BL.rowX[row] + 0.4, BL.floor, 0.0]), at(c, [2.7, BL.floor, 0.02]), at(c, [BL.doorTop[0], BL.floor, BL.doorTop[1] - 0.05])], { speed: 0.9 });
+  onTop();
+  // top of the steps: turn to the door, hand on the rail, look down, then step down slowly
+  b.face(at(c, [BL.doorTop[0], BL.floor, 1.2]));
+  b.play('stepDown');
+  await c.wait(0.45);
+  await b.walkTo(stepsDown().map((p) => at(c, p)), { speed: 0.42, clip: 'stepDown' });
+  // the last step, onto the sidewalk
+  const curb = onGround(c, at(c, [BL.doorTop[0], 0, 1.75]));
+  await b.walkTo(curb, { speed: 0.6, clip: 'stepDown' });
+  b.play('walk');
+  // straight away from the bus first: at least three big steps from the door before turning
+  const clear = W(c, curb[0], -5.6);
   if (stop) {
     await b.walkTo(stop.at, { speed: 0.9 });
     stop.arrived();
     await stop.gate;
-    await b.walkTo([W(c, stop.at[0], -5.5), LINE(c, i)], { speed: 1.0 });
-  } else await b.walkTo([W(c, o[0], -5.5), LINE(c, i)], { speed: 1.0 });
+    await b.walkTo([W(c, stop.at[0], -5.6), LINE(c, i)], { speed: 1.0 });
+  } else await b.walkTo([clear, LINE(c, i)], { speed: 1.0 });
+  b.play('idle');
   b.face(-Math.PI / 2);
 }
 
@@ -101,9 +142,14 @@ export default [
     let release!: () => void;
     const gate = new Promise<void>((res) => (release = res));
     const s2Stop = W(c, 25.9, -4.3);
+    // a gated queue: each boy stands only when the one ahead has reached the top of the steps, so nobody
+    // pushes or bunches up in the aisle
+    const tops: (() => void)[] = [];
+    const topReached = kids.map(() => new Promise<void>((res) => tops.push(res)));
     const runs = kids.map(async (b, i) => {
-      await c.wait(i * 2.2);
-      await getOff(c, b, SEATS[QUEUE[i]][0], i, i === 1 ? { at: s2Stop, arrived, gate } : undefined);
+      const [row, side] = SEATS[QUEUE[i]];
+      const ready = i === 0 ? Promise.resolve() : topReached[i - 1].then(() => c.wait(0.6));
+      await getOff(c, b, row, side, i, ready, tops[i], i === 1 ? { at: s2Stop, arrived, gate } : undefined);
     });
     await c.wait(3.0);
 

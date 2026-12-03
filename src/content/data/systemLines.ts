@@ -22,6 +22,7 @@ export type SystemLineId =
   | 'mode_inside'
   | 'mode_short'
   | 'mode_creative'
+  | 'mode_games'
   | 'need_internet_listen';
 
 export const SYSTEM_LINES: (SystemLine & { id: SystemLineId })[] = [
@@ -35,6 +36,7 @@ export const SYSTEM_LINES: (SystemLine & { id: SystemLineId })[] = [
   { id: 'mode_outside', text: 'هَيَّا نَتَعَلَّمُ السَّلَامَةَ خَارِجَ الْمَدْرَسَةِ!' },
   { id: 'mode_inside', text: 'هَيَّا نَتَعَلَّمُ السَّلَامَةَ دَاخِلَ الْمَدْرَسَةِ!' },
   { id: 'mode_short', text: 'مَوَاقِفُ سَرِيعَةٌ وَإِجَابَاتٌ ذَكِيَّةٌ، هَيَّا نَبْدَأُ!' },
+  { id: 'mode_games', text: 'هَيَّا نَلْعَبُ! {اخْتَرْ/اخْتَارِي} لُعْبَةً مِنَ السَّبُّورَةِ وَ{تَعَلَّمْ/تَعَلَّمِي} السَّلَامَةَ خَارِجَ الْمَدْرَسَةِ.' },
   { id: 'mode_creative', text: 'أَنَا مُسْتَعِدٌّ لِكُلِّ أَسْئِلَتِكُمْ عَنِ السَّلَامَةِ وَالْمَدْرَسَةِ!' },
   { id: 'need_internet_listen', text: 'أَحْتَاجُ إِلَى الْإِنْتِرْنِتْ لِأَسْمَعَكُمْ عَلَى هَذَا الْجِهَازِ، وَيُمْكِنُكُمْ اسْتِخْدَامُ زِرِّ السِّينَارِيُوهَاتِ.' },
 ];
@@ -52,5 +54,6 @@ export const SYSTEM_LINE_WHEN: Record<SystemLineId, string> = {
   mode_inside: 'Inside mode card tapped.',
   mode_short: 'Short answers mode card tapped.',
   mode_creative: 'Creative mode card tapped (online).',
+  mode_games: 'Games mode card tapped: Alrashed steps beside the smartboard, which shows the games.',
   need_internet_listen: 'Call or mic used on a device that cannot listen offline (iPad without Whisper); points to the scenarios button.',
 };

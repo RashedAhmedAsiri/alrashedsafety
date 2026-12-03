@@ -169,6 +169,20 @@ function bench(B: GeoBuilder, x: number, zc: number, s: number) {
   B.beam([x - 0.2, FL, za], [x - 0.2, top - 0.14, za], 0.035, METAL, true);
   B.box([x - 0.02, top - 0.15, za], [0.42, 0.03, 0.03], METAL);
   B.box([x - 0.02, top - 0.15, zc + s * (w / 2 - 0.03)], [0.42, 0.03, 0.03], METAL); // wall rail
+  // grab handle on top of the back, at the aisle end (for the passenger behind, and to steady yourself in the aisle)
+  const zh = zc - s * (w / 2 - 0.1);
+  B.beam([x - 0.27, top + 0.65, zh - 0.06], [x - 0.29, top + 0.72, zh - 0.06], 0.02, '#AEB5BF', true);
+  B.beam([x - 0.27, top + 0.65, zh + 0.06], [x - 0.29, top + 0.72, zh + 0.06], 0.02, '#AEB5BF', true);
+  B.beam([x - 0.29, top + 0.72, zh - 0.07], [x - 0.29, top + 0.72, zh + 0.07], 0.024, '#AEB5BF', true);
+  // lap-shoulder belts: the buckle and the tongue of each seat lie on the cushion at the back
+  for (const k of [-0.19, 0.19]) {
+    B.box([x - 0.13, top + 0.01, zc + k - 0.05], [0.07, 0.025, 0.045], '#1B1D21'); // buckle
+    B.box([x - 0.11, top + 0.026, zc + k - 0.05], [0.02, 0.008, 0.025], '#D23A3A'); // red release button
+    B.box([x - 0.14, top + 0.008, zc + k + 0.06], [0.06, 0.02, 0.04], '#8C939E'); // tongue
+    B.box([x - 0.2, top + 0.2, zc + k + 0.06], [0.012, 0.36, 0.035], '#2A2D33'); // webbing up the back
+  }
+  // the seat-back crash pad wraps over the shell: a darker edge band down the aisle side
+  B.box([x - 0.25, top + 0.3, zc - s * (w / 2 + 0.005)], [0.14, 0.64, 0.02], SEAT_SHELL);
 }
 
 function buildBody() {
@@ -197,7 +211,12 @@ function buildBody() {
     let cur = X0;
     const pill = (a: number, b: number) => {
       const parts: Span[] = s === 1 && a < DOOR[1] && b > DOOR[0] ? [[a, DOOR[0]], [DOOR[1], b]] : [[a, b]];
-      for (const [p, q] of parts) if (q - p > 0.02) B.box([(p + q) / 2, (WIN_Y0 + WIN_Y1) / 2, z], [q - p, WIN_Y1 - WIN_Y0, 0.05], YEL);
+      for (const [p, q] of parts)
+        if (q - p > 0.02) {
+          B.box([(p + q) / 2, (WIN_Y0 + WIN_Y1) / 2, z], [q - p, WIN_Y1 - WIN_Y0, 0.05], YEL);
+          // inside, the pillar is a cream lining panel like the walls (a bus is not painted yellow inside)
+          B.box([(p + q) / 2, (WIN_Y0 + WIN_Y1) / 2, s * (HW - 0.07)], [q - p + 0.02, WIN_Y1 - WIN_Y0, 0.03], CREAM);
+        }
     };
     for (const { span: [a, b], split } of spans) {
       pill(cur, a);
@@ -262,7 +281,51 @@ function buildBody() {
   // ---------- roof, ceiling, front and rear caps ----------
   xsec(B, roofShell(0, -0.04, WALL_TOP - 0.01), X0, XF, YEL);
   xsec(B, roofShell(-0.045, -0.065, WALL_TOP - 0.01), X0 + 0.06, XF - 0.06, '#F3EFE4'); // ceiling
-  for (const z of [-0.55, 0.55]) B.box([(X0 + XF) / 2, 2.9, z], [XF - X0 - 0.8, 0.03, 0.14], '#FFFFFF'); // light strips
+  // inside the cap ends: cream lining so the yellow roof caps do not show from inside
+  const capIn: [number, number][] = [[-HW + 0.06, WIN_Y1], ...roofLine(-0.07).slice(1, -1), [HW - 0.06, WIN_Y1]];
+  xsec(B, capIn, XF - 0.075, XF - 0.05, CREAM);
+  xsec(B, capIn, X0 + 0.05, X0 + 0.075, CREAM);
+  // roof bows: a light rib across the ceiling between every pair of rows
+  const bow = roofShell(-0.064, -0.09, WIN_Y1 + 0.02);
+  for (let i = 0; i < BUS.rowX.length; i++) {
+    const x = BUS.rowX[i] + 0.37;
+    xsec(B, bow, x - 0.03, x + 0.03, '#D9D3C3');
+  }
+  // dome lamps: a lens in a grey frame over each row, both sides of the aisle; a long lamp over the stairwell
+  for (const x of BUS.rowX)
+    for (const z of [-0.62, 0.62]) {
+      B.box([x, 2.925, z], [0.5, 0.025, 0.2], '#8E929A');
+      B.box([x, 2.91, z], [0.44, 0.02, 0.15], '#FFFFFF');
+    }
+  B.box([DOOR[0] + 0.39, 2.86, 0.85], [0.5, 0.02, 0.16], '#FFFFFF');
+  // roof hatches from inside: frame, panel, the red release handle
+  for (const x of [-3.4, 0.4]) {
+    B.box([x, 2.94, 0], [0.74, 0.04, 0.74], '#B8B2A2');
+    B.box([x, 2.925, 0], [0.62, 0.02, 0.62], '#ECE7DA');
+    B.box([x, 2.905, 0], [0.26, 0.03, 0.05], '#D23A3A');
+  }
+  // the rear inside wall between the rear windows is lined too
+  for (const [a, b] of [[-HW + 0.07, -1.1], [-0.55, -0.36], [0.36, 0.55], [1.1, HW - 0.07]] as Span[]) B.box([X0 + 0.055, (1.62 + 2.36) / 2, (a + b) / 2], [0.02, 2.36 - 1.62, b - a], CREAM);
+  // inside of the front wall: cream lining over the header and the corner posts
+  B.box([XF - 0.05, (WS_Y1 + WIN_Y1) / 2 + 0.02, 0], [0.02, WIN_Y1 - WS_Y1 + 0.04, BUS.width - 0.14], CREAM);
+  for (const z of [-HW + 0.1, HW - 0.1]) B.box([XF - 0.05, (WS_Y0 + WS_Y1) / 2, z], [0.02, WS_Y1 - WS_Y0, 0.08], CREAM);
+  // safety kit: a fire extinguisher on its bracket by the emergency door, a first-aid box on the front wall
+  {
+    const ex = X0 + 0.2;
+    const ez = -0.85;
+    B.cyl([ex, FL + 0.28, ez], [0.15, 0.46, 0.15], '#D0262E', undefined, 14);
+    B.sphere([ex, FL + 0.51, ez], [0.15, 0.08, 0.15], '#D0262E');
+    B.box([ex, FL + 0.58, ez], [0.05, 0.08, 0.05], '#2A2D33');
+    B.box([ex + 0.03, FL + 0.6, ez], [0.12, 0.02, 0.03], '#2A2D33'); // lever
+    B.beam([ex + 0.02, FL + 0.56, ez + 0.03], [ex + 0.09, FL + 0.2, ez + 0.08], 0.022, '#1B1D21', true); // hose
+    B.box([ex - 0.02, FL + 0.3, ez], [0.02, 0.06, 0.2], '#3A3E46'); // bracket strap
+    B.box([ex, FL + 0.3, ez], [0.16, 0.08, 0.16], '#3A3E46');
+    // first-aid box on the rear wall beside the emergency door
+    const fz = 0.78;
+    B.rbox([X0 + 0.13, 1.3, fz], [0.12, 0.24, 0.32], '#F4F2EC', undefined, true);
+    B.box([X0 + 0.195, 1.3, fz], [0.01, 0.15, 0.045], '#D0262E');
+    B.box([X0 + 0.195, 1.3, fz], [0.01, 0.045, 0.15], '#D0262E');
+  }
   for (const x of [-3.4, 0.4]) {
     B.rbox([x, 3.02, 0], [0.78, 0.07, 0.78], '#E2D9BE', undefined, true); // roof hatches
     B.box([x, 3.06, 0], [0.62, 0.02, 0.62], '#C9C1A8');
@@ -295,17 +358,11 @@ function buildBody() {
     B.cyl([5.395, 1.08, s * 0.86], [0.27, 0.03, 0.27], CHROME, [0, 0, Math.PI / 2], 18);
     B.cyl([5.41, 1.08, s * 0.86], [0.22, 0.02, 0.22], '#F6F4EC', [0, 0, Math.PI / 2], 18);
     B.cyl([5.4, 1.08, s * 1.09], [0.14, 0.03, 0.14], '#FFA41C', [0, 0, Math.PI / 2], 14);
-    // crossview mirror on a stalk at the front corner of the fender
-    B.beam([5.1, 1.4, s * 1.1], [5.22, 1.62, s * 1.18], 0.045, BLACK, true);
-    B.beam([5.22, 1.62, s * 1.18], [5.3, 1.66, s * 1.18], 0.045, BLACK, true);
-    B.sphere([5.36, 1.68, s * 1.18], [0.16, 0.26, 0.3], BLACK);
-    B.sphere([5.42, 1.68, s * 1.18], [0.06, 0.2, 0.24], '#9DB4C4');
-    // big flat mirrors on arms from the front corners of the body, and a small convex one under each
-    B.beam([XF + 0.02, 2.36, s * (HW - 0.04)], [XF + 0.32, 2.2, s * (HW + 0.36)], 0.035, BLACK, true);
-    B.beam([XF + 0.02, 1.76, s * (HW - 0.04)], [XF + 0.32, 1.66, s * (HW + 0.36)], 0.035, BLACK, true);
-    B.rbox([XF + 0.34, 2.02, s * (HW + 0.38)], [0.08, 0.46, 0.24], BLACK, undefined, true);
-    B.rbox([XF + 0.3, 2.02, s * (HW + 0.38)], [0.02, 0.4, 0.19], '#A9C2D2', undefined, true);
-    B.sphere([XF + 0.34, 1.68, s * (HW + 0.38)], [0.1, 0.18, 0.18], BLACK);
+    // ONE side mirror per side: a flat mirror held on two arms from the front corner of the body
+    B.beam([XF + 0.02, 2.36, s * (HW - 0.04)], [XF + 0.32, 2.24, s * (HW + 0.36)], 0.035, BLACK, true);
+    B.beam([XF + 0.02, 1.76, s * (HW - 0.04)], [XF + 0.32, 1.8, s * (HW + 0.36)], 0.035, BLACK, true);
+    B.rbox([XF + 0.34, 2.02, s * (HW + 0.38)], [0.08, 0.5, 0.26], BLACK, undefined, true);
+    B.rbox([XF + 0.3, 2.02, s * (HW + 0.38)], [0.02, 0.44, 0.21], '#A9C2D2', undefined, true);
   }
   // the hood: a raised centre over the engine, rounded edges, a little lower toward the grille
   B.shape([[XF - 0.05, 0.9], [5.24, 0.9], [5.3, 1.38], [5.22, 1.54], [5.02, 1.61], [XF - 0.05, 1.66]], 1.32, YEL, trs([0, 0, 0]), 0.06);
@@ -585,6 +642,10 @@ export function BusModel({ door = 'closed', stopArm = false, interior = true, li
       </mesh>
       <mesh position={[X0 - 0.06, 1.5, 0]} rotation-y={-Math.PI / 2} material={mats.exit}>
         <planeGeometry args={[0.64, 0.16]} />
+      </mesh>
+      {/* the same label inside, over the emergency door */}
+      <mesh position={[X0 + 0.09, 2.47, 0]} rotation-y={Math.PI / 2} material={mats.exit}>
+        <planeGeometry args={[0.56, 0.14]} />
       </mesh>
       {/* plates */}
       <mesh position={[XN + 0.025, 0.6, 0]} rotation-y={Math.PI / 2} material={mats.plate}>

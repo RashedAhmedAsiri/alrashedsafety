@@ -24,6 +24,7 @@ import { isTalkingPose, turnToViewer } from './viewer';
 import { rig, scheduleHome } from './rig';
 import { doTravel, placeRobotAt } from './travel';
 import { warmMatcher } from './warm';
+import { games } from '../games/runtime';
 
 // OWNER: engine worker. The app's brain: modes, calls, travel, playing scenarios/short answers/system lines.
 // UI and exam code call ONLY these functions. Keep exports and signatures exactly.
@@ -559,10 +560,42 @@ export async function enterMode(mode: ModeId): Promise<void> {
     }
     return;
   }
+  if (mode === 'games') {
+    games.openMenu();
+    await run('system', async (s) => {
+      setPlaying('system', 'mode_games');
+      await greetWave(s);
+      await walkToBoard(s);
+      await systemLine('mode_games', s, { face: 'happy' });
+    });
+    return;
+  }
   await run('system', async (s) => {
     setPlaying('system', `mode_${mode}`);
     await greetWave(s);
     await systemLine(`mode_${mode}`, s, { face: 'happy' });
+  });
+}
+
+/** Games mode: Alrashed walks to the left edge of the smartboard and turns half toward the class. */
+async function walkToBoard(signal: AbortSignal) {
+  const o = LOCATIONS.classroom.origin;
+  const to: [number, number, number] = [o[0] + 0.12, o[1], o[2] - 4.2];
+  const r = robot();
+  if (!r) return;
+  app().set({ status: 'walking' });
+  await new Promise<void>((res) => {
+    useStage.getState().patchActor(ROBOT, { move: { path: [to], speed: 1.2, clip: 'walk', onArrive: res } });
+    signal.addEventListener('abort', () => res(), { once: true });
+  });
+  turnActor(ROBOT, 0.45);
+}
+
+/** Status button in games mode: stop whatever plays, back to the games grid, Alrashed back beside the board. */
+export function resetGames(): void {
+  games.openMenu();
+  void run('system', async (s) => {
+    await walkToBoard(s);
   });
 }
 

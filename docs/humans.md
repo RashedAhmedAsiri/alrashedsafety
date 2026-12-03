@@ -23,7 +23,7 @@ actor id (same id, same person; sequential ids `s1,s2,...` step through palettes
 
 ## Clips (all 51 `HumanClip`s exist; nat. duration in s)
 
-Loops: idle 4, walk 1 cycle, run 0.6, walkDistracted, climbSteps, sit, sitDesk, leanOut 3, holdHands, chaseBall,
+Loops: idle 4, walk 1 cycle, run 0.6, walkDistracted, climbSteps, stepDown (going down steps, right hand on the rail, eyes down), sit, sitDesk, leanOut 3, holdHands, chaseBall,
 hangGoal, slideRail, noseTiltBack, noseLeanForward, cough, laugh, coverNose, lieDown, raiseHand, cheer, clap, wave,
 point, talk, crouch, holdHead, washHands, eat, cut, mop, drive, swing 2.7, slide, carry.
 One-shots: stopStepBack 1.2, lookUpSurprised 1.6, lookLRL 3, buckle 2.4, kick 0.9, slip 1.4, trip 1.7, faint 3.6,

@@ -22,8 +22,10 @@ import { homePose, orbitLimits, rig } from './rig';
  */
 
 const SNAP_AFTER_MS = 5000;
+/** The classroom smartboard (local to the room; see world/inside/core/landmarks.ts CLASSROOM.smartboard). */
+const GAMES_BOARD = { x: 1.75, y: 1.6, z: -4.93, w: 2.1, h: 1.22 };
 
-type Mode = 'override' | 'shot' | 'hold' | 'free';
+type Mode = 'override' | 'shot' | 'hold' | 'free' | 'games';
 
 export function CameraRig() {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
@@ -52,6 +54,7 @@ export function CameraRig() {
     let mode: Mode;
     if (rig.override) mode = 'override';
     else if (stage.shot) mode = 'shot';
+    else if (app.phase === 'mode' && app.mode === 'games' && !app.traveling && app.location === 'classroom') mode = 'games';
     else if (app.phase !== 'mode' || app.playing || app.traveling) mode = 'hold';
     else mode = 'free';
 
@@ -84,6 +87,18 @@ export function CameraRig() {
         s.shotDone = true;
         shot.onDone?.();
       }
+    } else if (mode === 'games') {
+      // Games mode: face the smartboard square on and fill the view with it (Alrashed stands at its edge).
+      const o = LOCATIONS.classroom.origin;
+      const aspect = camera.aspect || 16 / 9;
+      const fov = 46;
+      const t = Math.tan(THREE.MathUtils.degToRad(fov / 2));
+      const d = Math.max((GAMES_BOARD.h * 1.26) / 2 / t, (GAMES_BOARD.w * 1.1) / 2 / (t * aspect));
+      const look = s.tmp.set(o[0] + GAMES_BOARD.x, o[1] + GAMES_BOARD.y - 0.03, o[2] + GAMES_BOARD.z);
+      const k = s.mode === 'games' ? 1 - Math.exp(-4 * dt) : 0.08;
+      rig.look.lerp(look, k);
+      rig.pos.lerp(new THREE.Vector3(look.x, look.y, look.z + d), k);
+      rig.fov += (fov - rig.fov) * k;
     } else if (mode === 'free' && c) {
       const enter = s.mode !== 'free' || s.cutGen !== rig.cutGen;
       if (enter) {

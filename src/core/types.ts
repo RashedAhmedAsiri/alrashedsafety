@@ -6,7 +6,7 @@ export type Vec3 = [number, number, number];
 
 export type Gender = 'boy' | 'girl';
 
-export type ModeId = 'outside' | 'inside' | 'short' | 'creative' | 'exam';
+export type ModeId = 'outside' | 'inside' | 'short' | 'creative' | 'exam' | 'games';
 
 export type Weather = 'sunny' | 'rain' | 'wet' | 'dust';
 export type TimeOfDay = 'morning' | 'afternoon';
@@ -132,6 +132,7 @@ export type HumanClip =
   | 'lookUpSurprised'
   | 'lookLRL'
   | 'climbSteps'
+  | 'stepDown'
   | 'sit'
   | 'sitDesk'
   | 'leanOut'

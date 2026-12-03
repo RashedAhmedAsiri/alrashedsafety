@@ -5,7 +5,10 @@
  */
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, type ThreeEvent } from '@react-three/fiber';
+import { useApp } from '../../../core/store';
+import { games } from '../../../games/runtime';
+import { GH, GW } from '../../../games/types';
 import { GEO, PAL, canvasTexture, mat } from '../../kit';
 import type { Batch } from './batch';
 import {
@@ -389,7 +392,62 @@ function SmartScreen() {
     m.color.setScalar(v * 0.92);
   });
   const sb = CLASSROOM.smartboard;
+  const gamesOn = useApp((s) => s.mode === 'games' && s.phase === 'mode');
+  if (gamesOn) return <GamesScreen />;
   return <mesh position={[sb.centre[0], sb.centre[1], -D / 2 + 0.068]} scale={[sb.w, sb.h, 1]} geometry={GEO.plane} material={m} />;
+}
+
+/** "Games" mode: the smartboard shows the live 2D games canvas (src/games) and takes taps / clicks / keys. */
+function GamesScreen() {
+  const sb = CLASSROOM.smartboard;
+  const { tex, m } = useMemo(() => {
+    const c = games.ensure();
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return { tex: t, m: new THREE.MeshBasicMaterial({ map: t, toneMapped: false }) };
+  }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return;
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'Enter', 'Escape', '1', '2', '3'].includes(e.key)) {
+        e.preventDefault();
+        games.key(e.key);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      tex.dispose();
+      m.dispose();
+    };
+  }, [tex, m]);
+  useFrame((_, dt) => {
+    games.tick(dt);
+    tex.needsUpdate = true;
+  });
+  const at = (e: ThreeEvent<PointerEvent>, type: 'down' | 'move' | 'up') => {
+    if (!e.uv) return;
+    e.stopPropagation();
+    games.pointer(type, e.uv.x * GW, (1 - e.uv.y) * GH);
+  };
+  return (
+    <mesh
+      position={[sb.centre[0], sb.centre[1], -D / 2 + 0.07]}
+      scale={[sb.w, sb.h, 1]}
+      geometry={GEO.plane}
+      material={m}
+      onPointerDown={(e) => at(e, 'down')}
+      onPointerMove={(e) => at(e, 'move')}
+      onPointerUp={(e) => at(e, 'up')}
+      onPointerOver={() => (document.body.style.cursor = 'pointer')}
+      onPointerOut={(e) => {
+        document.body.style.cursor = '';
+        at(e, 'up');
+      }}
+    />
+  );
 }
 
 /* ------------------------------------------------------------------ globe + door */

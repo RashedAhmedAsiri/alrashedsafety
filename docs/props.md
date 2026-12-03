@@ -111,10 +111,12 @@ The iconic conventional yellow school bus: engine hood with a black grille, roun
 the windscreen; a 9.15 m passenger body with gently rounded roof edges; ten evenly sized side windows a side (black
 frames, the upper sash slides down) plus the driver window (left) and a narrow pane by the door (right); three
 black rub rails; red (outer) and amber (inner) flashing lamps at the corners of the front and rear caps, with a
-«حافلة مدرسية» sign between them; big flat mirrors on arms and convex crossview mirrors on the fenders; black
+«حافلة مدرسية» sign between them; one flat side mirror on arms per side (no crossview / convex extras); black
 bumpers; single front / dual rear wheels with closed wheel housings (nothing inside shows through the arches); a
 rear emergency door with a window («مخرج طوارئ»); «مدرسة الراشد» over «حافلة مدرسية» on both sides. Inside: floor
-with a ribbed aisle runner, ten rows of padded high-back benches each side, modesty panels, the driver seat,
+with a ribbed aisle runner, ten rows of padded high-back benches each side (grab handle on each back, lap-shoulder
+belt buckles on the cushions), cream lining on every inside wall, pillar and cap, roof bows, dome lamps over each
+row, roof hatches with red handles, a fire extinguisher and a first-aid box by the emergency door, modesty panels, the driver seat,
 steering wheel, dashboard and door control. Cost: one merged body mesh, one glass mesh, 2 per door leaf, 1 per axle,
 a few planes (about 22k triangles, 40 draw calls with the lamps and lettering).
 

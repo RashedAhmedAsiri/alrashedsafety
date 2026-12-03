@@ -1,7 +1,7 @@
 // OWNER: ui worker. Mode menu: soft fog + blur over the classroom and five cards sliding up one after
 // another. Tap → the card pops, the others drop away, the fog clears, then enterMode(mode).
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Brain, Car, Pencil, School, Zap, type LucideIcon } from 'lucide-react';
+import { Brain, Car, Gamepad2, Pencil, School, Zap, type LucideIcon } from 'lucide-react';
 import { MODE_COLORS } from '../core/theme';
 import type { ModeId } from '../core/types';
 import { enterMode } from '../engine/conversation';
@@ -10,8 +10,8 @@ import { edgeOf } from './color';
 import { MODE_TEXT } from './labels';
 import { Logo } from './Logo';
 
-export const MODE_ORDER: ModeId[] = ['outside', 'inside', 'short', 'creative', 'exam'];
-export const MODE_ICONS: Record<ModeId, LucideIcon> = { outside: Car, inside: School, short: Zap, creative: Brain, exam: Pencil };
+export const MODE_ORDER: ModeId[] = ['outside', 'inside', 'short', 'creative', 'exam', 'games'];
+export const MODE_ICONS: Record<ModeId, LucideIcon> = { outside: Car, inside: School, short: Zap, creative: Brain, exam: Pencil, games: Gamepad2 };
 
 /** Time from tap to enterMode(): pop + drop + fog clearing. */
 const LEAVE_MS = 380;

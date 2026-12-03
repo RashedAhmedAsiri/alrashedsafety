@@ -344,7 +344,7 @@ function resetArm(p: Pose, side: 'L' | 'R') {
 }
 
 /** Clips whose right arm does its own thing (the umbrella pose does not override them). */
-const ARMS_BUSY = new Set<HumanClip>(['buckle', 'hangGoal', 'swing', 'forwardRoll', 'faint', 'lieDown', 'slip', 'trip', 'drive', 'mop', 'cut', 'washHands', 'stretch', 'cheer', 'clap', 'raiseHand', 'wave', 'point', 'pushButton', 'thumbsUp', 'drink', 'eat', 'cough', 'coverNose', 'noseTiltBack', 'noseLeanForward', 'wipeForehead', 'holdHead', 'carry', 'slide', 'slideRail', 'climbSteps', 'kick', 'jump']);
+const ARMS_BUSY = new Set<HumanClip>(['buckle', 'hangGoal', 'swing', 'forwardRoll', 'faint', 'lieDown', 'slip', 'trip', 'drive', 'mop', 'cut', 'washHands', 'stretch', 'cheer', 'clap', 'raiseHand', 'wave', 'point', 'pushButton', 'thumbsUp', 'drink', 'eat', 'cough', 'coverNose', 'noseTiltBack', 'noseLeanForward', 'wipeForehead', 'holdHead', 'carry', 'slide', 'slideRail', 'climbSteps', 'stepDown', 'kick', 'jump']);
 
 /* -------------------------------------------------------------------- clips */
 
@@ -477,6 +477,37 @@ export const CLIPS: Record<HumanClip, ClipDef> = {
     nominal: 0.7,
     fill(p, t, c) {
       gait(p, c, c.moving ? c.phase : t * 0.9, 'climb');
+    },
+  },
+
+  // Going DOWN steps (bus treads, stairs) carefully: one step per half cycle, the leading foot reaches forward and
+  // down while the standing knee bends to lower the body; eyes on the steps; the right hand slides along the rail
+  // (out to his right and a little ahead), the left arm out a little for balance. Standing still (between steps)
+  // it holds the rail pose with the knees soft.
+  stepDown: {
+    dur: 1,
+    loop: true,
+    gait: 'climb',
+    nominal: 0.45,
+    fill(p, t, c) {
+      const w = (c.moving ? c.phase : 0) * TAU;
+      const a = Math.max(0, sin(w)); // left foot reaching down
+      const b = Math.max(0, -sin(w)); // right foot reaching down
+      const mv = c.moving ? 1 : 0;
+      // leading leg: thigh forward, knee first bends (lift over the nosing) then straightens to reach down
+      const reachL = a * mv;
+      const reachR = b * mv;
+      p.rot('thL', -0.08 - 0.42 * reachL + 0.06 * reachR).rot('thR', -0.08 - 0.42 * reachR + 0.06 * reachL);
+      p.rot('shL', 0.12 + 0.3 * reachL * (1 - reachL) * 2 + 0.42 * reachR).rot('shR', 0.12 + 0.3 * reachR * (1 - reachR) * 2 + 0.42 * reachL);
+      p.rot('ftL', 0.22 * reachL).rot('ftR', 0.22 * reachR);
+      // the body sinks as the standing knee bends, a slight weight shift over the standing foot
+      p.off('hips', 0, -0.035 - 0.035 * (reachL + reachR), 0);
+      p.rot('hips', 0, 0, 0.04 * (reachR - reachL));
+      p.rot('spine', 0.1, 0, 0.02 * (reachL - reachR)).rot('neck', 0.12).rot('head', 0.32 + 0.04 * sin(t * 1.3));
+      // right hand on the rail: out to the side, ahead, a little down, the elbow soft
+      arm(p, 'R', -0.6, 0.15, 0.95, -0.25, [0.2, 0, -0.5]);
+      // left arm a little out and forward for balance
+      arm(p, 'L', -0.2 + 0.08 * sin(w), 0, 0.28, -0.35);
     },
   },
 
