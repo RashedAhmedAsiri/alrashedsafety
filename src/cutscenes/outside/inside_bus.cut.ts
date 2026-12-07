@@ -1,13 +1,15 @@
 import { cutscene } from '../api';
 import type { CutsceneCtx } from '../api';
 import type { Vec3 } from '../../core/types';
-import { BL, BUS_POS, BUS_ROT, W, boy, bus, driverPos, fillSeats, fwd, sitDown, standUp } from './bus.shared';
+import { BL, BUS_POS, BUS_ROT, W, boy, bus, driverPos, fillSeats, fwd, ride, rideCam, sitDown, standUp } from './bus.shared';
+import type { Rider } from './bus.shared';
 import { busSeat } from '../../props/points';
 
-// Inside the school bus, parked at the stop with the engine idling, about to leave. Alrashed is the driver; the
-// bus is full (twelve boys seated at the windows, belted); two speaking boys: S1 leans out of the open door-side
-// window, S2 stands in the aisle. After: S1 pulls in and the window
-// closes, S2 sits, both buckle up with the bag on their knees; Alrashed gives a thumbs up. The bus never moves.
+// Inside the school bus. Alrashed is the driver; the bus is full (twelve boys seated at the windows, belted); two
+// speaking boys: S1 leans out of the open door-side window, S2 stands in the aisle. Before: the bus is driving along
+// the street, Alrashed sees them and pulls over gently at the stop. Speech with the bus stopped. After: S1 pulls in
+// and the window closes, S2 sits, both buckle up with the bag on their knees; Alrashed gives a thumbs up and drives
+// on calmly toward the school. Every rider is carried with the bus while it moves (ride() in bus.shared.ts).
 const ID = 'inside_bus';
 const SPECS = {
   s1: boy('#7CC4FA', 'medium', { backpack: '#E5484D', skin: 1 }), // blue shirt: the window boy
@@ -34,6 +36,19 @@ const CAM: Record<string, Cam> = {
   boys: { pos: [2.75, 2.3, -0.7], look: [1.3, 1.5, 0.5], fov: 58 },
 };
 const at = (c: CutsceneCtx, p: Vec3) => bus(c, p[0], p[1], p[2]);
+/** Where the bus is driving when the scene starts (same west-bound lane, east of the stop). */
+const START: Vec3 = [52, 0, -1.9];
+/** Driving on toward the school after the speech (west along the same lane). */
+const ONWARD: Vec3[] = [BUS_POS, [12, 0, -1.9], [-30, 0, -1.9]];
+/** Everyone on board, at their bus-local spots (the bus carries nobody by itself). */
+function riders(c: CutsceneCtx, s1At: Vec3, s2At: Vec3): Rider[] {
+  return [
+    { a: c.robot, at: [BL.driver[0], BL.floor, BL.driver[1]], clip: 'sitDrive' },
+    { a: c.actor('s1'), at: s1At, clip: 'sit' },
+    { a: c.actor('s2'), at: s2At, clip: 'idle' },
+    ...FILL.map(([row, side], i) => ({ a: c.actor(`p${i}`), at: busSeat(row, side, -1), clip: 'sit' })),
+  ];
+}
 const camBus = (c: CutsceneCtx, s: Cam, dur = 0) => c.cam({ pos: at(c, s.pos), look: at(c, s.look), fov: s.fov, dur });
 /** From the sidewalk, at the door side of the bus, looking up at S1's window. */
 const camRoad = (c: CutsceneCtx) => c.cam({ pos: W(c, 27.0, -6.6, 1.7), look: at(c, [BL.rowX[ROW] + 0.2, 1.9, 1.25]), fov: 46, dur: 0 });
@@ -64,26 +79,35 @@ export default [
     const r = c.robot;
     const s1 = c.actor('s1');
     const s2 = c.actor('s2');
+    const bp = c.prop('bus', 'bus', { pos: START, rotY: BUS_ROT, params: { door: 'closed', interior: true, ...WINDOW } });
+    const all = riders(c, S1_KNEEL, S2_AISLE);
 
-    // Before 1 (0-2.5): from the sidewalk: S1 leans his head and arm out of the open window.
+    // Before 1 (0-3): inside the moving bus, close on the boys: S1 up on his knees leans his arm out of the open
+    // window, waving; S2 stands in the aisle.
     c.expr('smile');
     s1.flag('kneelSeat', true); // up on his knees on the cushion, to reach the open top half of the window
-    s1.place(at(c, S1_KNEEL), fwd(BUS_ROT));
     s1.play('leanOut');
+    c.sfx('busEngine', { loop: true, volume: 0.35 });
     c.sfx('wind', { volume: 0.2 });
-    await camRoad(c);
-    await c.wait(2.5);
-
-    // Before 2 (2.5-4.5): inside, close on the boys: S1 still leaning out, S2 standing in the aisle chatting.
-    await camBus(c, CAM.boys);
+    const trip = ride(c, bp, all, [START, [40, 0, -1.9], BUS_POS], 4.5, BUS_ROT);
     s2.lookAt(at(c, [S1_SEAT[0], 1.5, S1_SEAT[2]]));
-    await c.wait(2.0);
+    await rideCam(c, bp, BUS_ROT, 2.6, CAM.boys.pos, CAM.boys.look, CAM.boys.fov);
 
-    // Before 3: from the front of the aisle: Alrashed sees them, turns around to talk (speech framing).
-    await camBus(c, CAM.front);
-    r.flag('turnToCamera', true);
+    // Before 2 (3-4): from the front: Alrashed sees them (alert beep).
     c.expr('warning');
     c.sfx('beep', { volume: 0.5 });
+    await rideCam(c, bp, BUS_ROT, 1.3, CAM.front.pos, CAM.front.look, CAM.front.fov);
+
+    // Before 3: outside: he signals and pulls over gently at the stop and stops completely.
+    c.sfx('click', { volume: 0.4 });
+    await c.cam({ pos: W(c, 22.5, -6.6, 1.6), look: W(c, 34, -2.6, 1.4), fov: 55, dur: 0 });
+    await trip;
+    c.sfx('busEngine', { loop: true, volume: 0.25 });
+    await c.wait(0.5);
+
+    // Speech framing: inside from the front of the aisle, Alrashed turned around in his seat.
+    await camBus(c, CAM.front);
+    r.flag('turnToCamera', true);
     await c.wait(0.6);
   }),
 
@@ -132,9 +156,13 @@ export default [
     await r.play('thumbsUp', { dur: 1.5 });
     r.flag('turnToCamera', false);
 
-    // After 4 (7-8.5): from the sidewalk again: the window is shut and S1 sits belted; the engine revs, ready to go.
-    await camRoad(c);
+    // After 4: exterior wide: he checks the mirror, signals and drives on calmly toward the school.
+    await c.cam({ pos: W(c, 21.0, -7.0, 1.8), look: W(c, 28, -2.2, 1.3), fov: 56, dur: 0 });
+    c.sfx('click', { volume: 0.4 });
+    await c.wait(0.6);
     c.sfx('busEngine', { volume: 0.4 });
-    await c.wait(1.5);
+    void ride(c, bp, riders(c, S1_SEAT, S2_SEAT), ONWARD, 5.0, BUS_ROT, false, 2.2).catch(() => undefined);
+    await c.cam({ pos: W(c, 21.0, -7.0, 1.8), look: W(c, 14, -2.2, 1.3), fov: 56, dur: 3.6, ease: 'inOut' });
+    await c.wait(0.4);
   }),
 ];

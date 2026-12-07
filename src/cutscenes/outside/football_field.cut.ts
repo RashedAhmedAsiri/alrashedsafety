@@ -59,18 +59,26 @@ export default [
     await c.wait(0.4);
     c.status('explaining');
     // ---- Before 3 (5-6 s): close on S1, he lets go and lands on his feet ----
-    await shots.two(c, c.robot, s1, { heading: SOUTH, zoom: 0.7, dur: 0 }); // close enough that the other boys stay behind the camera
+    // from the east touchline side: from the pitch (north) the boys who ran in stood right in front of the lens
+    await shots.two(c, c.robot, s1, { heading: -Math.PI / 2, zoom: 0.8, dur: 0 });
     s1.play('idle');
     s1.place(W(c, 38.9, GOAL.z - 0.2), 0);
     c.sfx('thud');
     await c.wait(0.8);
     // Speech: boys gathered around Alrashed in the goal mouth, he taps the goal post
     c.robot.flag('reach', false);
-    const gather = [c.robot.walkTo(W(c, TALK.x, TALK.z), { speed: 1.2 }), ...IDS.map((id, i) => c.actor(id).walkTo(W(c, ARC[i][0], ARC[i][1]), { speed: 1.8 }))];
+    // cut to the speech framing first (on where everyone will stand), then they walk into it: a camera left in the
+    // close spot had the boys walking right through it
+    await shots.two(c, W(c, TALK.x, TALK.z), ARC.map(([x, z]) => W(c, x, z)), { heading: SOUTH, zoom: 0.85, dur: 0 });
+    // (the boys come in the last steps from the sides, not from behind the camera)
+    IDS.forEach((id, i) => {
+      const [x, z] = ARC[i];
+      c.actor(id).place(W(c, TALK.x + (x - TALK.x) * 1.7, TALK.z + (z - TALK.z) * 0.6));
+    });
+    const gather = [c.robot.walkTo(W(c, TALK.x, TALK.z), { speed: 1.2 }), ...IDS.map((id, i) => c.actor(id).walkTo(W(c, ARC[i][0], ARC[i][1]), { speed: 1.4 }))];
     await Promise.race([Promise.all(gather), c.wait(3.5)]);
     c.robot.face(SOUTH);
     IDS.forEach((id) => c.actor(id).face(W(c, TALK.x, TALK.z)));
-    await shots.two(c, c.robot, IDS.map((id) => c.actor(id)), { heading: SOUTH, zoom: 0.85, dur: 0.8 });
   }),
 
   cutscene('football_field', 'during', async (c) => {

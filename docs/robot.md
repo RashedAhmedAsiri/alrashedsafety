@@ -4,11 +4,23 @@
 `src/characters/robot/` (`geometry.ts` meshes and materials, `rig.ts` dimensions and pose maths, `clips.ts` clips,
 `face.ts` face screen, `model.ts` hierarchy, overlays and per-frame update).
 
+## Look
+
+Alrashed (Sahm) is built in the shape of the approved logo. His head, ears included, is one solid piece: the
+logo's face outline (`src/core/logoPaths.ts`, `headShape` in `geometry.ts`) extruded with smoothly rounded edges,
+with the logo's navy screen on the front. The face canvas has the logo screen's proportions (512 × 336) and his
+resting face is the logo's two white ovals; emotional faces and speech add a mouth. The body is a smooth egg-shaped torso that rounds under at the bottom, with the logo's
+book-top shield (no name, no face) in navy relief on the chest (`shieldGeometry`), legs hanging straight from slim grey
+hip joints under the torso (no hip shell), round white shoulders, tapered limb shells (the shin shell covers the knee) with soft grey joints, and
+smooth dome shoes on navy soles. Everything is glossy white
+plastic (a clear-coated physical material). No clothes, hat or antenna. He holds a round
+«قف» stop paddle (`makeStopPaddle`) during `stopHand`. 
+
 ## Sizes (root space, metres, +Z forward, +X his left)
 
 | Point | Height |
 |---|---|
-| Top of antenna light | 1.45 |
+| Ear tips | 1.47 |
 | Head top | 1.36 |
 | Eyes | 1.10 |
 | Neck | 0.97 |
@@ -69,7 +81,7 @@ Human clip names map over automatically: `run`/`chaseBall` play `jog`, `holdHand
 ## Face
 
 Every `Expression` is drawn on the black glass screen. `useApp.mouth > 0` opens the mouth over any expression, and
-the eyes glance toward `actor.lookAt`. The antenna light glows in `STATUS_COLORS[useApp.status]`. The `counting`
+the eyes glance toward `actor.lookAt`.  The `counting`
 face counts 1, 2, 3 and then shows a tick.
 
 ## Tips for cutscene writers

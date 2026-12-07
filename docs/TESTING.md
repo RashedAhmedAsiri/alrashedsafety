@@ -54,3 +54,32 @@ Fixed:
 - Phone portrait: long panel titles wrap instead of «...». No white flash before the loading screen (`index.html`).
 Not testable here: real Arabic voice (the sandbox has no internet, so `/api/tts` and Google TTS could not be reached;
 the silent mouth fallback worked), microphone, and the Cloudflare Worker.
+
+## Outside scenes pass (Dec 2026, after the Sahm rebuild)
+All 17 outside scenarios rendered part by part (`run.sh`) and through the real app while he speaks (`speak.sh`):
+no console or page errors (only the KHR_parallel_shader_compile warning and the blocked TTS requests in the
+sandbox). No scene references removed robot parts (hat, vest, antenna light). Fixed:
+- dust_storm: in Before 3 the yellow boy ran to the ball right in front of Alrashed and hid his cover-face gesture
+  (the ball now goes east); in the lobby he used `stopHand`, which now raises the «قف» paddle at a glass door, so he
+  points at the shut doors instead.
+- park_safety: the opening wide had him right in front of the camera with his back to it; he now waits by the
+  benches (plan: "Alrashed by the bench"), facing the swings.
+- parked_cars: he knelt and explained with his back to the student; he now kneels half toward the boy, half toward
+  the camera, and glances at the SUV's lights only briefly.
+- dismissal: a head look-at toward the seated boy turned his face screen out of view for the whole speech.
+
+## Outside scenes, second pass (Dec 2026): every 3D element
+All 17 scenes re-rendered with a frame every 1.5 s (`tick.sh`-style runs of `play.mjs` with TICK=1500). Fixed:
+- inside_bus: the bus never moved; the plan has it driving, pulling over gently at the stop, then driving on. It now
+  does, with every rider carried along (`ride`/`rideCam` from bus.shared.ts).
+- parked_cars: S1 stood up before the reversing SUV had even moved (now stays crouched until Alrashed arrives); the
+  "SUV backs out and leaves" shot was at eye height behind parked cars, so the SUV was never seen (now from above).
+- family_car: S1 walked straight to the front door; the plan has him run round the front of the car to the
+  street-side front door, and Alrashed call him back with a wave. Now he does.
+- football_field: three spare balls lay on the pitch (read as a second match ball); moved by the ball bag at the
+  bench. The close shot on S1 letting go and the gather were blocked by boys walking through the camera.
+- park_safety: the ladder shot was filmed through the tower's legs; now from the west, Alrashed out of the line.
+- reaching_school: Alrashed brushed through the organizer's robe walking into the gate.
+- flood_safety: Alrashed walked through the dip's warning post; the flood water mirrored so much sky it looked like
+  clear blue water instead of the muddy brown flow of the plan (`src/weather/Ground.tsx`).
+- heavy_rain: the umbrella turned red when he closed it (closed model was red, open one blue).

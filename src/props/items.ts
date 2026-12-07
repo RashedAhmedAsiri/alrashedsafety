@@ -90,9 +90,9 @@ export function umbrellaClosedGeo() {
       b.cyl([0, 0.0, 0], [0.034, 0.18, 0.034], '#7A4B2A', undefined, 8);
       arc(b, 0.045, 0.1, 0, 0.045, 0, Math.PI, 0.034, '#7A4B2A', 'xy', 6);
       b.cyl([0, -0.2, 0], [0.018, 0.24, 0.018], '#3A3F49', undefined, 8);
-      // furled cloth (cone)
-      b.lathe([[0.001, -0.8], [0.012, -0.78], [0.038, -0.6], [0.05, -0.38], [0.04, -0.26], [0.012, -0.24]], '#E5484D', [0, 0, 0], undefined, 10);
-      b.cyl([0, -0.34, 0], [0.1, 0.03, 0.1], '#2B3A55', undefined, 10); // strap
+      // furled cloth (cone): the same blue as the open umbrella he closes (holdItems 'umbrella'), white strap
+      b.lathe([[0.001, -0.8], [0.012, -0.78], [0.038, -0.6], [0.05, -0.38], [0.04, -0.26], [0.012, -0.24]], '#2D8CFF', [0, 0, 0], undefined, 10);
+      b.cyl([0, -0.34, 0], [0.1, 0.03, 0.1], '#FFFFFF', undefined, 10); // strap
       b.sphere([0, -0.81, 0], [0.03, 0.04, 0.03], '#3A3F49', undefined, true);
     }),
   );

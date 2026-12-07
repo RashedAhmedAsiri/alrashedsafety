@@ -24,7 +24,10 @@ const WEST = -Math.PI / 2;
 export default [
   cutscene('park_safety', 'setup', async (c) => {
     c.setFlag('swingAmp', 0);
-    c.robot.place(W(c, -50.4, 27.8), 1.2); // in the opening wide, west of the stepping dots
+    // by the benches (plan: "Alrashed by the bench"), in view in the opening wide and turned toward the swings;
+    // not right in front of the camera with his back to it
+    c.robot.place(W(c, -44.6, 30.6));
+    c.robot.face(W(c, SWING.x, SWING.z));
     c.expr('idle');
     await shots.wide(c, W(c, -47.5, 25.5), EAST, { zoom: 0.95, dur: 0 });
   }),
@@ -87,9 +90,10 @@ export default [
     c.expr('smile');
     s2.place(W(c, -42.3, 27.3), Math.PI / 2);
     s3.place(W(c, -41.0, 27.3), Math.PI / 2);
-    await shots.two(c, s2, s3, { heading: WEST - 0.9, zoom: 1.2, dur: 0 }); // from the north-east, clear of the chute
+    // from the west, facing the ladder (from the north-east the tower's legs and deck hid the ladder and the boys)
+    await shots.two(c, s2, s3, { heading: EAST, zoom: 1.2, dur: 0 });
     c.sfx('footsteps', { volume: 0.5 });
-    c.robot.walkTo(W(c, -44.6, 26.2), { speed: 1.2 });
+    c.robot.walkTo(W(c, -44.2, 25.0), { speed: 1.2 }); // watching from the side, out of the line of sight
     s3.play('climbSteps');
     await s3.walkTo(ladderUp(c), { speed: 0.9, clip: 'climbSteps' });
     s3.face(W(c, -36, 27.2));

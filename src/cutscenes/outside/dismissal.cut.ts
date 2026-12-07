@@ -32,8 +32,9 @@ export default [
     b2.flag('seatH', 0.42);
     b2.flag('backpack', false);
     c.spawn('s3', 'boy', { pos: W(c, -15.4, -9.2), rotY: 0.5, spec: S3_SPEC, clip: 'idle' });
+    // turned toward S1 but talking to the student: no head look-at, which twisted his face screen out of view
     c.robot.place(W(c, -10.4, -9.3), Math.PI);
-    c.robot.lookAt(W(c, -10.05, -10.4, 1.0));
+    c.robot.lookAt(null);
     c.expr('smile');
     // the two of them along the strip in front of the benches (camera at its west end)
     await shots.two(c, c.robot, c.actor('s1'), { heading: Math.PI / 2 + 0.25, zoom: 0.9, dur: 0 });

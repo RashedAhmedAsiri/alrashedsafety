@@ -303,8 +303,9 @@ void main() {
   vec3 sky = wSky(R, uZenith, uHorizon);
   sky += uSunColor * pow(max(dot(R, uSunDir), 0.0), 120.0) * 5.0;
   float fres = 0.3 + 0.7 * pow(1.0 - clamp(abs(V.y), 0.0, 1.0), 2.5);
-  vec3 muddy = mix(vec3(0.16, 0.2, 0.24), vec3(0.34, 0.27, 0.19), uTint);
-  vec3 col = mix(muddy, sky, clamp(fres, 0.0, 1.0) * 0.85);
+  vec3 muddy = mix(vec3(0.16, 0.2, 0.24), vec3(0.46, 0.33, 0.18), uTint);
+  // the flood in the dip (uTint 1) is muddy brown water, so it mirrors much less sky than a clear gutter stream
+  vec3 col = mix(muddy, sky, clamp(fres, 0.0, 1.0) * mix(0.85, 0.2, uTint));
   col += vec3(0.95) * streak * 0.2 + uFlash * 0.3;
   float edge = smoothstep(0.0, uSoft, vUv.y) * smoothstep(0.0, uSoft, 1.0 - vUv.y);
   float endFade = smoothstep(0.0, 0.03, vUv.x) * smoothstep(0.0, 0.03, 1.0 - vUv.x);

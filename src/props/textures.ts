@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { canvasTexture, canvasText, PAL } from '../world/kit';
 import { FONT_FAMILY } from '../core/fonts';
+import { drawLogoWide } from '../core/brand';
 
 const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
 const PLATE_LETTERS = ['أ ب ح', 'د ر س', 'ص ط ع', 'ق ك ل', 'م ن هـ', 'و ى ب', 'ح د ص', 'ل م ر'];
@@ -333,41 +334,8 @@ function drawBoard(ctx: CanvasRenderingContext2D, w: number, h: number, image: B
   ctx.lineJoin = 'round';
   if (image === 'blank') return;
   if (image === 'logo') {
-    // robot head badge + name
-    ctx.fillStyle = '#14B8A6';
-    ctx.beginPath();
-    ctx.arc(cx + 150, cy - 6, 92, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#FFFFFF';
-    roundRect(ctx, cx + 88, cy - 62, 124, 100, 34);
-    ctx.fill();
-    ctx.fillStyle = '#1C2430';
-    roundRect(ctx, cx + 100, cy - 48, 100, 70, 24);
-    ctx.fill();
-    ctx.fillStyle = '#7CF5E6';
-    ctx.beginPath();
-    ctx.ellipse(cx + 128, cy - 18, 10, 14, 0, 0, Math.PI * 2);
-    ctx.ellipse(cx + 172, cy - 18, 10, 14, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#7CF5E6';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.arc(cx + 150, cy - 2, 16, 0.2, Math.PI - 0.2);
-    ctx.stroke();
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.moveTo(cx + 150, cy - 62);
-    ctx.lineTo(cx + 150, cy - 82);
-    ctx.stroke();
-    ctx.fillStyle = '#FFAA1F';
-    ctx.beginPath();
-    ctx.arc(cx + 150, cy - 86, 9, 0, Math.PI * 2);
-    ctx.fill();
-    canvasText(ctx, 'الراشد', cx - 90, cy - 18, 110, '#1E2A3B');
-    ctx.fillStyle = '#14B8A6';
-    roundRect(ctx, cx - 210, cy + 48, 240, 12, 6);
-    ctx.fill();
+    // the approved logo: shield with Sahm's face + «الراشد»
+    drawLogoWide(ctx, cx, cy, Math.min(h * 0.6, w * 0.3));
     return;
   }
   if (image === 'flame') {

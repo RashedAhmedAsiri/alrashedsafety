@@ -90,29 +90,11 @@ export function person(ctx: Ctx, x: number, y: number, s: number, color: string)
   line(ctx, [[x - s * 0.12, y], [x, y - s * 0.38], [x + s * 0.12, y]], color, lw);
 }
 
-/** The «الراشد» logo: rounded bold teal lettering (no light bulb). */
-export function drawLogo(ctx: Ctx, cx: number, cy: number, px: number, color = C.teal, light = C.yellow) {
-  text(ctx, 'الراشد', cx, cy, px, color, 700);
+/** The school's name «الراشد» as plain bold lettering in the logo's navy (the logo itself is only on the smartboard). */
+export function drawLogo(ctx: Ctx, cx: number, cy: number, px: number) {
+  text(ctx, 'الراشد', cx, cy, px, '#14213D', 700);
 }
 
-/** Small robot face badge (app icon look). */
-function robotBadge(ctx: Ctx, cx: number, cy: number, r: number) {
-  dot(ctx, cx, cy, r, C.white);
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.strokeStyle = C.tealDark;
-  ctx.lineWidth = r * 0.08;
-  ctx.stroke();
-  fillRR(ctx, cx - r * 0.62, cy - r * 0.42, r * 1.24, r * 0.9, r * 0.3, '#1C2430');
-  dot(ctx, cx - r * 0.28, cy - r * 0.05, r * 0.13, '#5EEAD4');
-  dot(ctx, cx + r * 0.28, cy - r * 0.05, r * 0.13, '#5EEAD4');
-  ctx.beginPath();
-  ctx.arc(cx, cy + r * 0.1, r * 0.22, 0.15 * Math.PI, 0.85 * Math.PI);
-  ctx.strokeStyle = '#5EEAD4';
-  ctx.lineWidth = r * 0.07;
-  ctx.lineCap = 'round';
-  ctx.stroke();
-}
 
 /** 8-point star (Islamic geometric) centred at (cx, cy). */
 export function star8(ctx: Ctx, cx: number, cy: number, r: number, fill: string, stroke?: string, lw = 0) {
@@ -144,8 +126,7 @@ const drawNameSign: Draw = (ctx, w, h) => {
   strokeRR(ctx, 20, 20, w - 40, h - 40, 18, 'rgba(255,255,255,0.85)', 5);
   // little stars along the edges
   for (let i = 0; i < 2; i++) star8(ctx, i ? w - 70 : 70, h / 2, 34, C.yellow);
-  robotBadge(ctx, w - 190, h / 2 + 6, 62);
-  textFit(ctx, 'مدرسة الراشد', (w - 260) / 2 + 40, h / 2 + 8, 128, C.white, w - 420);
+  textFit(ctx, 'مدرسة الراشد', w / 2, h / 2 + 8, 128, C.white, w - 260);
 };
 
 const drawLogoPanel: Draw = (ctx, w, h) => {
@@ -183,9 +164,6 @@ const drawStage: Draw = (ctx, w, h) => {
     ctx.fill();
   }
   ctx.restore();
-  fillRR(ctx, w / 2 - 250, h * 0.18, 500, 210, 40, '#FFFFFF');
-  drawLogo(ctx, w / 2, h * 0.18 + 120, 150);
-  text(ctx, 'مدرسة الراشد', w / 2, h * 0.8, 70, '#FFFFFF');
   for (const [x, y, r] of [[90, 120, 34], [w - 90, 120, 34], [150, h - 110, 22], [w - 150, h - 110, 22]] as const) star8(ctx, x, y, r, C.yellow);
 };
 
@@ -366,10 +344,9 @@ const drawInterior: Draw = (ctx, w, h) => {
   ctx.arc(px(3.2), py(1.85), 9, 0, Math.PI * 2);
   ctx.stroke();
   for (let i = 0; i < 3; i++) line(ctx, [[px(3.7), py(1.95 - i * 0.25)], [px(5.6 - i * 0.4), py(1.95 - i * 0.25)]], 'rgba(255,255,255,0.7)', 2);
-  // smartboard with the logo
+  // smartboard
   fillRR(ctx, px(6.3), py(2.25), px(1.9), py(1.05) - py(2.25), 6, '#1C2430');
   fillRR(ctx, px(6.38), py(2.18), px(1.74), py(1.12) - py(2.18), 4, '#F4FBFA');
-  drawLogo(ctx, px(7.25), py(1.6), 30);
   // alphabet frieze
   const letters = 'ا ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ ع غ ف ق ك ل م ن ه و ي'.split(' ');
   const cols = ['#F0476B', '#F7C531', '#22B573', '#2D8CFF', '#FF8A3D', '#14B8A6'];

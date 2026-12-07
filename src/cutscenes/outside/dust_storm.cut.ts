@@ -38,10 +38,11 @@ export default [
     const ball = c.prop('ball', 'ball', { pos: W(c, 11.5, -22, 0), params: { kind: 'football' } });
     c.expr('smile');
     await shots.wide(c, W(c, 10.5, -23), NORTH, { zoom: 1.2, dur: 0 });
-    c.actor('s1').face(W(c, 9.2, -23.8));
+    // the ball goes east, away from Alrashed, so nobody ends up between him and the camera for Before 3
+    c.actor('s1').face(W(c, 12.6, -22.9));
     c.actor('s1').play('kick', { dur: 0.9 });
-    ball.moveTo(W(c, 9.2, -23.8, 0), 0.9);
-    c.actor('s2').walkTo(W(c, 9.4, -23.2), { speed: 2.2, clip: 'run' });
+    ball.moveTo(W(c, 12.6, -22.9, 0), 0.9);
+    c.actor('s2').walkTo(W(c, 12.3, -22.4), { speed: 2.2, clip: 'run' });
     c.actor('s4').play('cheer');
     await c.wait(3);
     // ---- Before 2 (3-7 s): slow pan up to the sky, a wall of dust rolls in ----
@@ -119,8 +120,9 @@ export default [
     c.setFlag('door', 'closed');
     await c.wait(0.8);
     c.sfx('doorHiss');
+    // he points at the shut glass doors: the dust stays outside (a stop signal here would raise his «قف» paddle)
     c.robot.face(lobbyDoors);
-    c.robot.play('stopHand', { dur: 1.2 });
+    c.robot.play('point', { dur: 1.2 });
     c.sfx('wind', { volume: 0.12 });
     c.stopSfx('wind');
     c.expr('happy');

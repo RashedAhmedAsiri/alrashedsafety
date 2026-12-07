@@ -175,9 +175,12 @@ export function buildField(B: Batches, X: Extra) {
     dry.sphere([x, 0.11, z], [0.22, 0.22, 0.22], '#FFFFFF');
     dry.sphere([x + 0.04, 0.17, z + 0.06], [0.09, 0.05, 0.09], '#1E2A3B');
   };
-  ball(cx + 0.0, (PITCH.z0 + PITCH.z1) / 2);
-  ball(cx - 2.4, PITCH.z1 - 3);
-  ball(cx + 3.1, PITCH.z0 + 4);
+  // spare balls rest by the ball bag at the bench end, off the pitch: on the pitch they read as a second
+  // match ball in every football scene (the scenes bring their own ball prop)
+  ball(26.55, -22.75);
+  ball(27.85, -21.65);
+  ball(26.7, -21.55);
+  void cx;
   for (let i = 0; i < 6; i++) dry.cone([PITCH.x0 + 3 + i * 1.2, 0.15, -30], 0.26, 0.3, '#FF8A3D');
   for (let i = 0; i < 6; i++) dry.cone([PITCH.x1 - 3 - i * 1.2, 0.15, -24], 0.26, 0.3, '#F7C531');
   // a ball net bag at the bench end

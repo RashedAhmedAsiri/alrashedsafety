@@ -4,15 +4,16 @@
  * `model.update()` every frame.
  *
  * Hierarchy (root = actor position, rotated by actor.rotY; +Z forward, +X his left):
- *   root > pelvis > spine > neck > head (head shell, face screen, antenna light)
+ *   root > pelvis > spine > neck > head (head shell with its ears, face screen)
  *                         > upperArm_s > forearm_s > hand_s (fingers, thumb, socket_s)
  *        > pelvis > thigh_s > shin_s > foot_s
  */
 import * as THREE from 'three';
 import type { ActorState } from '../../core/stage';
-import { clipDef, poseFor, seatedLegs, type ClipCtx } from './clips';
+import type { Expression } from '../../core/types';
+import { clipDef, poseFor, seatedLegs, sideFor, type ClipCtx } from './clips';
 import { FaceScreen, type FaceInput } from './face';
-import { FINGER, THUMB, robotGeometry, robotMaterials } from './geometry';
+import { FINGER, THUMB, makeStopPaddle, robotGeometry, robotMaterials } from './geometry';
 import {
   DIM,
   REST,
@@ -81,11 +82,10 @@ export class RobotModel {
   private neck = new THREE.Group();
   private head = new THREE.Group();
   private arms = {} as Record<Side, ArmBones>;
+  /** Sahm's stop paddle in each hand, shown while he signals stop (stopHand clip). */
+  private paddles = {} as Record<Side, THREE.Group>;
   private legs = {} as Record<Side, LegBones>;
-  private antennaMat: THREE.MeshStandardMaterial;
-  private haloMat: THREE.MeshBasicMaterial;
   private screenMat: THREE.MeshBasicMaterial;
-  private antennaCol = new THREE.Color('#8A94A6');
 
   private out: Pose = restPose();
   private cur: Pose = restPose();
@@ -115,8 +115,8 @@ export class RobotModel {
     mesh(g.pelvis, m.shell, this.pelvis);
     this.spine.position.set(0, DIM.WAIST_DY, 0);
     this.pelvis.add(this.spine);
-    mesh(g.torso, m.torso, this.spine);
-    mesh(g.badge, m.badge, this.spine).castShadow = false;
+    mesh(g.torso, m.shell, this.spine);
+    mesh(g.torsoKit, m.shell, this.spine);
     this.neck.position.set(0, DIM.NECK_DY, 0);
     this.spine.add(this.neck);
     this.head.position.set(0, DIM.HEAD_DY, 0);
@@ -124,15 +124,6 @@ export class RobotModel {
     mesh(g.head, m.shell, this.head);
     this.screenMat = new THREE.MeshBasicMaterial({ map: this.face.texture, toneMapped: false, alphaTest: 0.5 }); // clear canvas corners show the head shell
     mesh(g.screen, this.screenMat, this.head).castShadow = false;
-    this.antennaMat = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: this.antennaCol, emissiveIntensity: 1.6, roughness: 0.25, toneMapped: false });
-    mesh(g.antennaBall, this.antennaMat, this.head).castShadow = false;
-    this.haloMat = new THREE.MeshBasicMaterial({ color: this.antennaCol, transparent: true, opacity: 0.28, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
-    const halo = mesh(g.antennaBall, this.haloMat, this.head);
-    halo.castShadow = false;
-    halo.renderOrder = 2;
-    const ab = g.antennaBall.boundingSphere ?? (g.antennaBall.computeBoundingSphere(), g.antennaBall.boundingSphere!);
-    halo.position.copy(ab.center).multiplyScalar(1 - 1.7);
-    halo.scale.setScalar(1.7);
 
     for (const s of SIDES) {
       const sg = sideSign(s);
@@ -173,6 +164,10 @@ export class RobotModel {
       const socket = new THREE.Group();
       socket.position.set(-sg * 0.024, -DIM.GRIP + 0.004, 0.004);
       hand.add(socket);
+      const paddle = makeStopPaddle();
+      paddle.visible = false;
+      socket.add(paddle);
+      this.paddles[s] = paddle;
       this.arms[s] = { upper, fore, hand, fingers, thumb: [ta, tb], socket };
 
       const thigh = new THREE.Group();
@@ -200,15 +195,13 @@ export class RobotModel {
   dispose() {
     this.face.dispose();
     this.screenMat.dispose();
-    this.antennaMat.dispose();
-    this.haloMat.dispose();
   }
 
   /**
    * Advance one frame. `now` = performance.now() (ms). `camPos` = world camera position (for the
    * turnToCamera flag).
    */
-  update(a: ActorState, now: number, face: Omit<FaceInput, 'gazeX' | 'gazeY' | 'flags'>, statusColor: string, camPos: THREE.Vector3) {
+  update(a: ActorState, now: number, face: Omit<FaceInput, 'gazeX' | 'gazeY' | 'flags'>, _statusColor: string, camPos: THREE.Vector3) {
     const dt = this.lastNow < 0 ? 1 / 60 : clamp((now - this.lastNow) / 1000, 0, 0.1);
     this.lastNow = now;
     const root = this.root;
@@ -247,6 +240,10 @@ export class RobotModel {
     const holdL = !!a.holdLeft && a.holdLeft !== 'phoneless';
     const ctx: ClipCtx = { phase: this.phase, speed, target, flags, holdR, holdL };
     const p = poseFor(this.cur, name, t, D, ctx);
+    // the stop paddle comes up with the raised hand (not for the calm "palms down" variant)
+    const signalling = name === 'stopHand' && !flags.calm && t > 0.18 && t < (Number.isFinite(D) ? D : def.dur) - 0.22;
+    const padSides: Side[] = flags.bothHands ? ['l', 'r'] : [sideFor(ctx)];
+    for (const s of SIDES) this.paddles[s].visible = signalling && padSides.includes(s) && !(s === 'r' ? holdR : holdL);
     this.overlays(p, name, t, ctx, a, camPos, dt);
 
     // ---- crossfade from the previous clip
@@ -279,14 +276,8 @@ export class RobotModel {
     this.apply(o);
     this.orientSockets(o);
 
-    // ---- face and antenna
+    // ---- face
     this.face.update(now / 1000, dt, { ...face, gazeX: this.gazeX, gazeY: this.gazeY, flags });
-    this.antennaCol.lerp(_c.set(statusColor), damp(6, dt));
-    const pulse = 1.35 + 0.35 * Math.sin(now / 1000 * 4.2);
-    this.antennaMat.emissive.copy(this.antennaCol);
-    this.antennaMat.emissiveIntensity = pulse;
-    this.haloMat.color.copy(this.antennaCol);
-    this.haloMat.opacity = 0.2 + 0.1 * Math.sin(now / 1000 * 4.2);
   }
 
   /* -------------------------------------------------------------------------- overlays */
@@ -453,7 +444,6 @@ export class RobotModel {
   }
 }
 
-const _c = new THREE.Color();
 
 function ikTo(p: Pose, s: Side, x: number, y: number, z: number, k: number, po: number) {
   p[`${s}ik`] = lerp(p[`${s}ik`], 1, k);

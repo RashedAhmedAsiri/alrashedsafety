@@ -104,11 +104,6 @@ export function buildGate(B: Batches, X: Extra) {
     B.glow.box([x, 2.55, -7.5 + 0.01], [0.28, 0.4, 0.04], '#FFE7A8');
     dry.box([x, 2.55, -7.5 + 0.02], [0.36, 0.5, 0.02], COL.darkMetal);
   }
-  // logo panels on the wall each side of the gate (street side)
-  for (const x of [-9.5, 9.5]) {
-    dry.box([x, 0.6, -7.5 + 0.02], [1.9, 0.78, 0.04], COL.white);
-    B.sign.quad([x, 0.6, -7.5 + 0.045], 1.8, 0.675, 0, uvOf('logo'));
-  }
   // canopy over the gate: slab, fascia, two columns inside, lamps underneath
   const c = GATE_CANOPY;
   const cw = c.x1 - c.x0;
@@ -119,14 +114,11 @@ export function buildGate(B: Batches, X: Extra) {
   B.wet.box([0, c.h + 0.08, cz], [cw + 0.3, 0.06, cd + 0.3], COL.roof);
   dry.box([0, c.h - 0.5, c.z1], [cw + 0.1, 0.95, 0.12], COL.tealDark);
   dry.box([0, c.h - 0.5, c.z1 - 0.06], [cw + 0.1, 1.0, 0.06], COL.white);
-  // name sign on the front fascia (8:1 panel), logo on the inner fascia
-  B.sign.quad([0, c.h - 0.5, c.z1 + 0.07], 2.4, 0.9, 0, uvOf('logo'));
   // gate lintel between the piers, directly above the sliding leaf: header beam carrying the name sign on both faces
   dry.box([0, 2.34, zf], [8.0, 0.74, 0.7], COL.tealDark);
   dry.box([0, 1.98, zf], [8.0, 0.06, 0.72], '#F7C531');
   B.sign.quad([0, 2.34, zf + 0.35 + 0.012], 5.2, 0.65, 0, uvOf('nameSign'));
   B.sign.quad([0, 2.34, zf - 0.35 - 0.012], 5.2, 0.65, Math.PI, uvOf('nameSign'));
-  B.sign.quad([0, c.h - 0.5, c.z0 - 0.02], 2.4, 0.9, Math.PI, uvOf('logo'));
   for (const x of [-4.4, 4.4]) {
     dry.cyl([x, 1.7, c.z0 + 0.5], 0.3, 3.3, COL.white, { seg: 12 });
     dry.box([x, 0.16, c.z0 + 0.5], [0.55, 0.32, 0.55], COL.sand);

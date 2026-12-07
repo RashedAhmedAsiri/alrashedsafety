@@ -1,5 +1,5 @@
 /**
- * Alrashed's face screen: a 512x224 canvas drawn in glowing light on black glass and used as the
+ * Alrashed's face screen: a 512x336 canvas (the logo screen's proportions) drawn as white shapes on the navy glass (the logo look) and used as the
  * screen's map + emissive map. Every Expression is a set of target parameters (eye shapes, brows,
  * mouth) plus overlay weights (stars, hearts, sound bars, icons...). Parameters ease toward their
  * targets (~0.2 s), so expressions morph into each other. The canvas is redrawn only when something
@@ -14,11 +14,17 @@ import { FONT_FAMILY } from '../../core/fonts';
 import { clamp, damp } from './rig';
 
 export const FACE_W = 512;
-export const FACE_H = 224;
+/** Same proportions as the logo's screen (129.7 x 85). */
+export const FACE_H = 336;
 const CX = FACE_W / 2;
-const EYE_Y = 94;
-const EYE_SEP = 96;
-const MOUTH_Y = 170;
+const EYE_Y = 168;
+/** Eyes are drawn as tall ovals like the logo's: the expression sizes are scaled by these. */
+const EYE_SX = 1.85;
+const EYE_SY = 2.25;
+const EYE_SEP = 115;
+/** Screen corner radius in canvas px (the logo screen's 26.8 of 85). */
+const SCREEN_R = 106;
+const MOUTH_Y = 286;
 
 /* -------------------------------------------------------------------- parameters */
 
@@ -67,7 +73,8 @@ type Ov = (typeof OV_KEYS)[number];
 type OvP = Record<Ov, number>;
 
 const EYE0: Record<EyeKey, number> = { w: 66, h: 84, open: 1, tilt: 0, smile: 0, browA: 0, browY: 0, browT: 0 };
-const MOUTH0 = { mA: 1, mCurve: 0.45, mW: 52, mOpen: 0, mRound: 0, mTilt: 0, mY: 0 };
+/** Resting faces have no mouth, like the logo; emotional ones set mA: 1, and speech always shows it. */
+const MOUTH0 = { mA: 0, mCurve: 0.45, mW: 52, mOpen: 0, mRound: 0, mTilt: 0, mY: 0 };
 
 interface ExprDef {
   face: FaceP;
@@ -110,8 +117,9 @@ function def(o: {
 
 const EXPR: Record<Expression, ExprDef> = {
   idle: def({ blink: true, saccade: true }),
-  smile: def({ eyes: { smile: 0.3 }, mouth: { mCurve: 0.9, mW: 78 }, ov: { blush: 0.35 }, blink: true, saccade: true }),
-  happy: def({ eyes: { smile: 0.62, h: 88, w: 70 }, mouth: { mCurve: 1, mW: 92, mOpen: 0.34 }, ov: { blush: 0.7 } }),
+  // the resting face: the logo's two plain oval eyes
+  smile: def({ mouth: { mCurve: 0.9, mW: 78 }, blink: true, saccade: true }),
+  happy: def({ eyes: { smile: 0.62, h: 88, w: 70 }, mouth: { mA: 1, mCurve: 1, mW: 92, mOpen: 0.34 }, ov: { blush: 0.7 } }),
   listening: def({ eyes: { w: 72, h: 94, browA: 0.55, browY: 0.7 }, mouth: { mCurve: 0.4, mW: 38 }, ov: { bars: 1 }, blink: true }),
   thinking: def({
     eyes: { open: 0.86 },
@@ -123,30 +131,30 @@ const EXPR: Record<Expression, ExprDef> = {
   }),
   talking: def({ mouth: { mCurve: 0.35, mW: 58 }, blink: true, saccade: true }),
   explaining: def({ eyes: { h: 90, browA: 1, browY: 0.85, browT: 0.12 }, mouth: { mCurve: 0.4, mW: 64 }, blink: true }),
-  warning: def({ eyes: { h: 80, open: 0.78, tilt: 0.17, browA: 1, browY: -0.35, browT: -0.14 }, mouth: { mCurve: -0.06, mW: 54 }, ov: { red: 1 } }),
-  surprised: def({ eyes: { w: 80, h: 96, browA: 1, browY: 1.25 }, mouth: { mRound: 1, mOpen: 0.6, mW: 36, mCurve: 0 } }),
-  worried: def({ eyes: { h: 78, open: 0.92, tilt: -0.2, browA: 1, browY: 0.45, browT: 0.45 }, mouth: { mCurve: -0.32, mW: 46 }, blink: true }),
-  proud: def({ mouth: { mCurve: 1, mW: 92, mOpen: 0.28 }, ov: { eyes: 0, star: 1, blush: 0.55 } }),
+  warning: def({ eyes: { h: 80, open: 0.78, tilt: 0.17, browA: 1, browY: -0.35, browT: -0.14 }, mouth: { mA: 1, mCurve: -0.06, mW: 54 }, ov: { red: 1 } }),
+  surprised: def({ eyes: { w: 80, h: 96, browA: 1, browY: 1.25 }, mouth: { mA: 1, mRound: 1, mOpen: 0.6, mW: 36, mCurve: 0 } }),
+  worried: def({ eyes: { h: 78, open: 0.92, tilt: -0.2, browA: 1, browY: 0.45, browT: 0.45 }, mouth: { mA: 1, mCurve: -0.32, mW: 46 }, blink: true }),
+  proud: def({ mouth: { mA: 1, mCurve: 1, mW: 92, mOpen: 0.28 }, ov: { eyes: 0, star: 1, blush: 0.55 } }),
   gentle: def({ eyes: { open: 0.74, smile: 0.32, h: 80, browA: 0.5, browY: 0.2, browT: 0.22 }, mouth: { mCurve: 0.65, mW: 52 }, ov: { blush: 0.4 }, blink: true }),
   // warm, loving smile with normal (smiling) eyes; no heart eyes
-  hearts: def({ eyes: { smile: 0.85, h: 78, w: 72 }, mouth: { mCurve: 0.95, mW: 72, mOpen: 0.14 }, ov: { blush: 0.8 } }),
-  laughing: def({ eyes: { smile: 1, h: 76, w: 72 }, mouth: { mCurve: 1, mW: 104, mOpen: 0.64 }, ov: { blush: 0.85 } }),
+  hearts: def({ eyes: { smile: 0.85, h: 78, w: 72 }, mouth: { mA: 1, mCurve: 0.95, mW: 72, mOpen: 0.14 }, ov: { blush: 0.8 } }),
+  laughing: def({ eyes: { smile: 1, h: 76, w: 72 }, mouth: { mA: 1, mCurve: 1, mW: 104, mOpen: 0.64 }, ov: { blush: 0.85 } }),
   confused: def({
     a: { open: 0.8, browA: 1, browY: -0.1, browT: 0.1 },
     b: { h: 90, browA: 1, browY: 1.1, browT: -0.3 },
     g: [-0.2, -0.2],
-    mouth: { mCurve: -0.1, mW: 46, mTilt: 0.55 },
+    mouth: { mA: 1, mCurve: -0.1, mW: 46, mTilt: 0.55 },
     ov: { q: 1 },
   }),
   lookLRL: def({ mouth: { mCurve: 0.25, mW: 44 } }),
-  lightbulb: def({ eyes: { smile: 0.45 }, g: [0, -0.55], sep: 8, mouth: { mCurve: 0.9, mW: 70, mOpen: 0.18 }, ov: { bulb: 1, blush: 0.4 } }),
+  lightbulb: def({ eyes: { smile: 0.45 }, g: [0, -0.55], sep: 8, mouth: { mA: 1, mCurve: 0.9, mW: 70, mOpen: 0.18 }, ov: { bulb: 1, blush: 0.4 } }),
   timer: def({ mouth: { mA: 0 }, ov: { eyes: 0, timer: 1 }, noSpeech: true }),
   counting: def({ mouth: { mA: 0 }, ov: { eyes: 0, count: 1 }, noSpeech: true }),
-  sunDrop: def({ mouth: { mCurve: 0.8, mW: 62 }, ov: { eyes: 0, sundrop: 1 } }),
-  celebration: def({ eyes: { smile: 0.92, h: 80, w: 70 }, mouth: { mCurve: 1, mW: 100, mOpen: 0.52 }, ov: { confetti: 1, blush: 0.8 } }),
-  sleepy: def({ eyes: { open: 0.3, tilt: -0.06, h: 80 }, mouth: { mRound: 0.8, mOpen: 0.16, mW: 26, mCurve: 0 }, ov: { zzz: 1 } }),
+  sunDrop: def({ mouth: { mA: 1, mCurve: 0.8, mW: 62 }, ov: { eyes: 0, sundrop: 1 } }),
+  celebration: def({ eyes: { smile: 0.92, h: 80, w: 70 }, mouth: { mA: 1, mCurve: 1, mW: 100, mOpen: 0.52 }, ov: { confetti: 1, blush: 0.8 } }),
+  sleepy: def({ eyes: { open: 0.3, tilt: -0.06, h: 80 }, mouth: { mA: 1, mRound: 0.8, mOpen: 0.16, mW: 26, mCurve: 0 }, ov: { zzz: 1 } }),
   glow: def({ mouth: { mCurve: 0.5, mW: 50 }, ov: { glow: 1 }, blink: true }),
-  relieved: def({ mouth: { mCurve: 0.75, mW: 64 }, ov: { eyes: 0, closedU: 1, sweat: 1, blush: 0.4 } }),
+  relieved: def({ mouth: { mA: 1, mCurve: 0.75, mW: 64 }, ov: { eyes: 0, closedU: 1, sweat: 1, blush: 0.4 } }),
   focused: def({ eyes: { open: 0.62, tilt: 0.1, smile: 0.12, browA: 1, browY: -0.3, browT: -0.05 }, mouth: { mCurve: 0.05, mW: 36 }, blink: true }),
 };
 
@@ -213,9 +221,10 @@ export interface FaceInput {
   flags?: Record<string, boolean | number | string>;
 }
 
+/** Logo look: white eyes on a navy screen, no coloured glow. */
 const COL = {
-  eye: '#A6F7FF',
-  glow: '#22D3EE',
+  eye: '#FFFFFF',
+  glow: 'rgba(0,0,0,0)',
   dark: '#3E5568',
   red: '#FF3B4A',
   star: '#FFD447',
@@ -411,12 +420,9 @@ export class FaceScreen {
     ctx.save();
     ctx.clearRect(0, 0, FACE_W, FACE_H);
     // glass
-    rr(ctx, 2, 2, FACE_W - 4, FACE_H - 4, 44);
+    rr(ctx, 1, 1, FACE_W - 2, FACE_H - 2, SCREEN_R);
     ctx.clip();
-    const bg = ctx.createRadialGradient(CX, FACE_H * 0.45, 20, CX, FACE_H * 0.5, FACE_W * 0.6);
-    bg.addColorStop(0, '#0C141C');
-    bg.addColorStop(1, '#03060A');
-    ctx.fillStyle = bg;
+    ctx.fillStyle = '#14213D'; // flat logo navy
     ctx.fillRect(0, 0, FACE_W, FACE_H);
     if (ov.glow > 0.01) {
       ctx.globalAlpha = ov.glow;
@@ -436,15 +442,16 @@ export class FaceScreen {
       ctx.shadowColor = COL.red;
       ctx.shadowBlur = 30;
       ctx.lineWidth = 22;
-      rr(ctx, 2, 2, FACE_W - 4, FACE_H - 4, 44);
+      rr(ctx, 1, 1, FACE_W - 2, FACE_H - 2, SCREEN_R);
       ctx.stroke();
       ctx.restore();
     }
 
     const eyeCol = mix(COL.eye, COL.dark, ov.glow);
     const glowCol = ov.glow > 0.5 ? 'rgba(0,0,0,0)' : COL.glow;
-    const ex = (side: 'a' | 'b') => CX + (side === 'a' ? -1 : 1) * (EYE_SEP + f.sep) + f.gx * 22;
-    const ey = EYE_Y + f.ey + f.gy * 15;
+    const ex = (side: 'a' | 'b') => CX + (side === 'a' ? -1 : 1) * (EYE_SEP + f.sep) + f.gx * 30;
+    // when a mouth shows, the eyes move up a little to make room
+    const ey = EYE_Y + f.ey + f.gy * 22 - 22 * clamp(f.mA, 0, 1);
 
     // blush
     if (ov.blush > 0.01 && ov.glow < 0.5) {
@@ -455,7 +462,7 @@ export class FaceScreen {
       ctx.shadowBlur = 18;
       for (const s of [-1, 1]) {
         ctx.beginPath();
-        ctx.ellipse(CX + s * 168, EYE_Y + 50, 24, 12, 0, 0, Math.PI * 2);
+        ctx.ellipse(CX + s * 196, EYE_Y + 70, 28, 14, 0, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
@@ -483,7 +490,7 @@ export class FaceScreen {
       if (a < 0.01) continue;
       const inner = side === 'a' ? 1 : -1;
       const x = ex(side);
-      const y = ey - f[`${side}_h`] / 2 - 18 - f[`${side}_browY`] * 13;
+      const y = ey - (f[`${side}_h`] * EYE_SY) / 2 - 14 - f[`${side}_browY`] * 13;
       const t = f[`${side}_browT`];
       const L = 30;
       ctx.save();
@@ -544,7 +551,7 @@ export class FaceScreen {
         for (let i = 0; i < 5; i++) {
           const hh = 6 + 22 * Math.abs(Math.sin(now * 7.3 + i * 1.37 + (side === 'a' ? 0 : 2.1))) * (0.55 + 0.45 * Math.sin(now * 2.3 + i));
           const x = ex(side) - 32 + i * 16;
-          rr(ctx, x - 4, EYE_Y + 66 - hh / 2, 8, hh, 4);
+          rr(ctx, x - 4, EYE_Y + 128 - hh / 2, 8, hh, 4);
           ctx.fill();
         }
       }
@@ -621,23 +628,20 @@ export class FaceScreen {
       drawIcon(ctx, this.cornerName as FaceIcon, FACE_W - 66, 50, 30 * s, now, ov.corner, eyeCol, glowCol);
     }
 
-    // glass sheen and rim
-    const sheen = ctx.createLinearGradient(0, 0, FACE_W * 0.4, FACE_H);
-    sheen.addColorStop(0, 'rgba(255,255,255,0.10)');
-    sheen.addColorStop(0.45, 'rgba(255,255,255,0.0)');
+    // glass: a soft reflection across the upper left of the screen
+    const sheen = ctx.createLinearGradient(0, 0, FACE_W * 0.55, FACE_H * 0.9);
+    sheen.addColorStop(0, 'rgba(255,255,255,0.13)');
+    sheen.addColorStop(0.42, 'rgba(255,255,255,0.05)');
+    sheen.addColorStop(0.43, 'rgba(255,255,255,0)');
     ctx.fillStyle = sheen;
     ctx.fillRect(0, 0, FACE_W, FACE_H);
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = '#2B3540';
-    rr(ctx, 2, 2, FACE_W - 4, FACE_H - 4, 44);
-    ctx.stroke();
     ctx.restore();
   }
 
   private eyeShape(l: CanvasRenderingContext2D, side: 'a' | 'b', cx: number, cy: number, blink: number) {
     const f = this.cur;
-    const w = f[`${side}_w`];
-    const h0 = f[`${side}_h`];
+    const w = f[`${side}_w`] * EYE_SX;
+    const h0 = f[`${side}_h`] * EYE_SY * (1 - 0.18 * clamp(f.mA, 0, 1));
     const h = Math.max(6, h0 * (1 - 0.9 * blink));
     const open = f[`${side}_open`];
     const tilt = f[`${side}_tilt`];
@@ -646,7 +650,8 @@ export class FaceScreen {
     const top = cy - h / 2 + (h0 - h) * 0.25;
     l.save();
     l.fillStyle = mix(COL.eye, COL.dark, this.ov.glow);
-    rr(l, cx - w / 2, top, w, h, Math.min(w, h) * 0.46);
+    l.beginPath();
+    l.ellipse(cx, top + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
     l.fill();
     l.globalCompositeOperation = 'destination-out';
     if (open < 0.995 || Math.abs(tilt) > 0.005) {

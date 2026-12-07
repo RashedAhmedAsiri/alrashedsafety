@@ -40,13 +40,14 @@ export default [
     // Before 2 (3-5): S1 crouches for the ball right behind the SUV; its white reversing lights come on.
     await shots.two(c, s1, wp(c, 64.6, SUV[1]), { heading: H, zoom: 0.9, dur: 0 });
     s1.face(wp(c, BALL_AT[0], BALL_AT[1]));
-    go(s1.play('crouch', { dur: 0.9 }));
+    go(s1.play('crouch', { dur: 2.6 })); // stays down behind the SUV until Alrashed arrives
     await c.wait(0.5);
     c.expr('warning');
     suv.set({ params: { lights: 'reverse', body: 'suv' } });
     c.sfx('busEngine');
     c.sfx('beep');
     go(suv.moveTo(wp(c, SUV[0] + 0.3, SUV[1]), 1.6, 'in'));
+    await c.wait(1.0); // hold the shot: the boy crouched right behind a reversing car
 
     // Before 3 (5-8): Alrashed hurries up the aisle, stop palm at the driver; the SUV stops. He takes S1's hand.
     c.status('walking');
@@ -74,8 +75,12 @@ export default [
     c.status('explaining');
 
     // Speech: on the walkway, parked cars behind; he kneels to S1's height.
-    c.robot.place(wp(c, R_TALK[0], R_TALK[1]), Math.PI / 2);
-    s1.place(wp(c, S_TALK[0], S_TALK[1]), -Math.PI / 2);
+    // He kneels half toward S1, half toward the camera (south of them), so he never explains with his back
+    // to the student.
+    c.robot.place(wp(c, R_TALK[0], R_TALK[1]));
+    c.robot.face(wp(c, R_TALK[0] + 0.9, R_TALK[1] + 1.0));
+    s1.place(wp(c, S_TALK[0], S_TALK[1]));
+    s1.face(wp(c, R_TALK[0], R_TALK[1] + 0.3));
     await shots.two(c, c.robot, s1, { side: -1, zoom: 0.9, dur: 0 });
     await c.robot.play('kneel');
     s1.lookAt(wp(c, R_TALK[0], R_TALK[1], 0.9));
@@ -85,9 +90,12 @@ export default [
 
   cutscene('parked_cars', 'during', async (c) => {
     // He looks toward the SUV's white reverse lights while he explains.
+    // (a glance, then back to the student)
     for (const [x, z] of [[64.8, -20.9], [60, -17], [64.8, -20.9]] as [number, number][]) {
       c.robot.lookAt(wp(c, x, z, 0.6));
-      await c.wait(3);
+      await c.wait(2);
+      c.robot.lookAt(null);
+      await c.wait(2.5);
     }
   }),
 
@@ -101,14 +109,16 @@ export default [
     s1.place(wp(c, S_TALK[0], S_TALK[1]), -Math.PI / 2);
     c.robot.play('idle');
 
-    // After 1 (0-4): from the walkway; both watch the SUV back out slowly and drive away down the aisle.
-    await shots.wide(c, wp(c, 60.5, -17.5), WALK_H, { dur: 0, zoom: 0.9, height: 1.7 });
+    // After 1 (0-4): from above the walkway, over the roofs of the parked cars (at eye height they hid the SUV):
+    // both watch the SUV back out slowly into the aisle and drive away toward the street.
+    await c.cam({ pos: wp(c, 59.0, -13.0, 3.6), look: wp(c, 65.0, -20.5, 0.6), fov: 55, dur: 0 });
     c.expr('smile');
     c.sfx('busEngine');
     c.robot.face(wp(c, 64, -20));
     s1.face(wp(c, 64, -20));
     await suv.moveTo(wp(c, 67.9, SUV[1]), 3.0, 'inOut');
     suv.set({ params: { lights: 'off', body: 'suv' } });
+    void c.cam({ pos: wp(c, 59.0, -13.0, 3.6), look: wp(c, 66.5, -10.0, 0.6), fov: 55, dur: 3.2, ease: 'inOut' });
     await suv.drive([wp(c, 67.9, -17.5), wp(c, 67.9, -8.5), wp(c, 66.0, -3.6), wp(c, 60, -1.75), wp(c, 30, -1.75)], 4.0);
 
     // After 2 (4-7): the aisle is clear; Alrashed fetches the ball from behind the bays.

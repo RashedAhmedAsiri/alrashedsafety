@@ -5,6 +5,7 @@
  */
 import { FONT_FAMILY } from '../../../core/fonts';
 import { PAL } from '../../kit';
+import { drawLogoLockup } from '../../../core/brand';
 
 export type Ctx = CanvasRenderingContext2D;
 
@@ -1134,12 +1135,9 @@ export function drawBoardImage(ctx: Ctx, w: number, h: number, img: BoardImage) 
     return;
   }
   if (img === 'logo') {
-    softBg(ctx, w, h, '#E9FBF7', '#C9F1EA');
-    const R = rng(21);
-    for (let i = 0; i < 14; i++) star(ctx, R() * w, R() * h, s * (0.015 + R() * 0.025), ['#FFC93C', '#7CC4FA', '#FF6FA8'][i % 3]);
-    circle(ctx, w / 2, h * 0.4, s * 0.3, 'rgba(20,184,166,0.15)');
-    robotHead(ctx, w / 2, h * 0.4, s * 0.42);
-    text(ctx, 'الراشد', w / 2, h * 0.8, s * 0.2, '#0F8F82', 700);
+    // the approved logo on a white screen
+    softBg(ctx, w, h, '#FFFFFF', '#EEF1F6');
+    drawLogoLockup(ctx, w / 2, h / 2, h * 0.8);
     return;
   }
   if (img === 'flame') {

@@ -1,21 +1,28 @@
 /**
- * Alrashed's meshes, built once from primitives (lathes, capsules, rounded boxes, spheres) and merged
- * per rigid bone into one vertex-coloured geometry, so the whole robot is ~20 draw calls and shares
- * one glossy material. Built lazily on first use and shared by every Robot instance.
+ * Alrashed's meshes, built in the shape of the approved logo: the head, ears included, is one solid piece
+ * made from the logo's face outline (src/core/logoPaths.ts) with smoothly rounded edges, and the logo's navy
+ * screen on the front; the body is a few simple rounded shapes, white shells with navy joints. Parts are
+ * merged per rigid bone into one vertex-coloured geometry with one smooth glossy material. Built lazily, shared.
  */
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { canvasTexture } from '../../world/kit';
-import { FONT_FAMILY } from '../../core/fonts';
+import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { LOGO_INK, SHIELD_BOX, SHIELD_PATHS } from '../../core/logoPaths';
+import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js';
+import { stopTexture } from '../../props/textures';
 import { DIM } from './rig';
 
+/** The logo's two colours (white, navy) plus the outline/screen navy. `teal` / `sky` are historical names. */
 export const RC = {
-  white: '#F3F6F9',
-  teal: '#14B8A6',
-  sky: '#4FC3F7',
-  joint: '#A9B4C0',
-  jointDark: '#8D99A6',
-  glass: '#06090D',
+  white: '#F7F8FA',
+  /** light grey trim (screen frame, collar, hatch) */
+  trim: '#D9DEE5',
+  /** graphite: joints, seams, soles */
+  jointDark: '#2F3541',
+  joint: '#2F3541',
+  /** the logo's navy: screen glass and the chest light */
+  glass: LOGO_INK,
+  teal: LOGO_INK,
+  sky: LOGO_INK,
 } as const;
 
 /* ------------------------------------------------------------------ shape helpers */
@@ -27,7 +34,7 @@ const M = (p: [number, number, number] = [0, 0, 0], r: [number, number, number] 
 
 function merge(pieces: Piece[]): THREE.BufferGeometry {
   const list = pieces.map(([g0, color, m]) => {
-    let g = g0.index ? g0.toNonIndexed() : g0.clone();
+    const g = g0.index ? g0.toNonIndexed() : g0.clone();
     if (m) g.applyMatrix4(m);
     for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
     const c = new THREE.Color(color);
@@ -49,9 +56,9 @@ function merge(pieces: Piece[]): THREE.BufferGeometry {
   return out;
 }
 
-const sphere = (r: number, ws = 22, hs = 16) => new THREE.SphereGeometry(r, ws, hs);
-const capsule = (r: number, len: number, cap = 6, radial = 18) => new THREE.CapsuleGeometry(r, len, cap, radial);
-const cyl = (rt: number, rb: number, h: number, seg = 24) => new THREE.CylinderGeometry(rt, rb, h, seg);
+const sphere = (r: number, ws = 24, hs = 16) => new THREE.SphereGeometry(r, ws, hs);
+const capsule = (r: number, len: number, cap = 8, radial = 20) => new THREE.CapsuleGeometry(r, len, cap, radial);
+const cyl = (rt: number, rb: number, h: number, seg = 28) => new THREE.CylinderGeometry(rt, rb, h, seg);
 
 /** Box with rounded edges and corners of radius r. */
 export function roundedBox(w: number, h: number, d: number, r: number, seg = 4) {
@@ -71,65 +78,57 @@ export function roundedBox(w: number, h: number, d: number, r: number, seg = 4) 
   return g;
 }
 
-/** Quarter ellipse from (r0, y0) to (r1, y1): starts tangent horizontally, ends vertically. */
-function arcOut(r0: number, y0: number, r1: number, y1: number, n = 8) {
-  const pts: THREE.Vector2[] = [];
-  for (let i = 0; i <= n; i++) {
-    const t = (i / n) * (Math.PI / 2);
-    pts.push(new THREE.Vector2(r0 + (r1 - r0) * Math.sin(t), y0 + (y1 - y0) * (1 - Math.cos(t))));
-  }
-  return pts;
+/* ------------------------------------------------------------------ the logo's face, in metres */
+
+/** Logo units -> head-local metres: x from the face's centre line, y up from the face's bottom edge. */
+const LOGO = { CX: 400, BOTTOM: 492.77, S: 0.52 / 170 };
+const lx = (x: number) => (x - LOGO.CX) * LOGO.S;
+const ly = (y: number) => (LOGO.BOTTOM - y) * LOGO.S;
+
+/** Head block (head-local, bottom at 0, front toward +Z), ears included. D = depth of the flat sides, B = edge rounding. */
+export const HEAD = { W: 170 * LOGO.S, TOP: ly(367.51), D: 0.25, B: 0.042 };
+/** Front of the head (z) and the screen rectangle (logo screen: x 335.1..464.9, y 392.1..477.1, corner 26.8). */
+export const SCREEN = { W: 129.74 * LOGO.S, H: 85 * LOGO.S, CY: ly(434.61), Z: HEAD.D / 2 + HEAD.B, R: 26.84 * LOGO.S };
+
+/** The whole head as one piece: the logo's face outline, ears included (exact logo path). */
+function headShape() {
+  const s = new THREE.Shape();
+  s.moveTo(lx(315), ly(455.19));
+  s.lineTo(lx(315), ly(345.69));
+  s.bezierCurveTo(lx(315), ly(326.903), lx(322.277), ly(323.453), lx(336.83), ly(335.34));
+  s.lineTo(lx(368.3), ly(361.06));
+  s.bezierCurveTo(lx(373.567), ly(365.36), lx(379.6), ly(367.51), lx(386.4), ly(367.51));
+  s.lineTo(lx(413.6), ly(367.51));
+  s.bezierCurveTo(lx(420.4), ly(367.51), lx(426.433), ly(365.36), lx(431.7), ly(361.06));
+  s.lineTo(lx(463.17), ly(335.34));
+  s.bezierCurveTo(lx(477.723), ly(323.453), lx(485), ly(326.903), lx(485), ly(345.69));
+  s.lineTo(lx(485), ly(455.19));
+  s.bezierCurveTo(lx(485), ly(480.243), lx(472.473), ly(492.77), lx(447.42), ly(492.77));
+  s.lineTo(lx(352.58), ly(492.77));
+  s.bezierCurveTo(lx(327.527), ly(492.77), lx(315), ly(480.243), lx(315), ly(455.19));
+  return s;
 }
-/** Quarter ellipse from (r0, y0) to (r1, y1): starts tangent vertically, ends horizontally. */
-function arcIn(r0: number, y0: number, r1: number, y1: number, n = 8) {
-  const pts: THREE.Vector2[] = [];
-  for (let i = 0; i <= n; i++) {
-    const t = (i / n) * (Math.PI / 2);
-    pts.push(new THREE.Vector2(r1 + (r0 - r1) * Math.cos(t), y0 + (y1 - y0) * Math.sin(t)));
-  }
-  return pts;
+
+function roundRectShape(w: number, h: number, r: number) {
+  const s = new THREE.Shape();
+  s.moveTo(-w / 2 + r, -h / 2);
+  s.lineTo(w / 2 - r, -h / 2);
+  s.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r);
+  s.lineTo(w / 2, h / 2 - r);
+  s.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2);
+  s.lineTo(-w / 2 + r, h / 2);
+  s.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r);
+  s.lineTo(-w / 2, -h / 2 + r);
+  s.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
+  return s;
 }
-const dedupe = (pts: THREE.Vector2[]) => pts.filter((p, i) => i === 0 || p.distanceTo(pts[i - 1]) > 1e-6);
-const spline = (pts: [number, number][], n: number) => new THREE.SplineCurve(pts.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(n);
 
-/* ------------------------------------------------------------------ profiles */
-
-/** Head shell profile (head-local, bottom at 0): a capsule with a straight band for the screen. */
-export const HEAD = { R: 0.232, BAND0: 0.085, BAND1: 0.265, TOP: DIM.HEAD_H, SX: 1.12, SZ: 0.9 };
-const headProfile = () =>
-  dedupe([
-    new THREE.Vector2(0, 0),
-    ...arcOut(0.1, 0, HEAD.R, HEAD.BAND0, 9),
-    ...arcIn(HEAD.R, HEAD.BAND1, 0, HEAD.TOP, 12),
-  ]);
-
-/** Torso profile (spine-local: waist pivot at 0). */
-const TORSO_PTS: [number, number][] = [
-  [0.0, -0.016],
-  [0.13, -0.016],
-  [0.168, 0.0],
-  [0.19, 0.03],
-  [0.205, 0.08],
-  [0.215, 0.15],
-  [0.22, 0.21],
-  [0.218, 0.26],
-  [0.205, 0.305],
-  [0.18, 0.34],
-  [0.14, 0.364],
-  [0.08, 0.378],
-  [0.0, 0.382],
-];
-export const TORSO_SZ = 0.76;
-const torsoProfile = () => spline(TORSO_PTS, 44);
-/** Torso radius at spine-local height y (for placing things on its surface). */
-export function torsoRadius(y: number) {
-  const pts = torsoProfile();
-  for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1];
-    const b = pts[i];
-    if ((y >= a.y && y <= b.y) || (y <= a.y && y >= b.y)) return a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y || 1);
-  }
-  return 0.2;
+/** Extrude a shape centred on z = 0, its rounded bevel kept inside the outline (so the silhouette is exact). */
+function block(shape: THREE.Shape, depth: number, bevel: number, segs = 6) {
+  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: segs, curveSegments: 18 });
+  g.translate(0, 0, -depth / 2);
+  // smooth shading across the rounded edges (no visible steps), so the block reads as one moulded piece
+  return toCreasedNormals(g, Math.PI / 2.2);
 }
 
 /* ------------------------------------------------------------------ parts */
@@ -137,9 +136,9 @@ export function torsoRadius(y: number) {
 export interface RobotGeo {
   head: THREE.BufferGeometry;
   screen: THREE.BufferGeometry;
-  antennaBall: THREE.BufferGeometry;
   torso: THREE.BufferGeometry;
-  badge: THREE.BufferGeometry;
+  /** Waist joint and the chest shield riding on the torso (spine frame). */
+  torsoKit: THREE.BufferGeometry;
   pelvis: THREE.BufferGeometry;
   upperArm: Record<'l' | 'r', THREE.BufferGeometry>;
   forearm: Record<'l' | 'r', THREE.BufferGeometry>;
@@ -152,115 +151,139 @@ export interface RobotGeo {
   fingerB: THREE.BufferGeometry;
 }
 
-/** Screen arc (radians) and vertical span (head-local). */
-export const SCREEN = { THETA: 1.52, Y0: 0.094, Y1: 0.256, R: HEAD.R + 0.0035 };
 export const FINGER = { R: 0.0118, A: 0.023, B: 0.019, Z: [0.031, 0.0105, -0.0105, -0.031], X: 0.002 };
 export const THUMB = { R: 0.0128, A: 0.02, B: 0.017 };
+/** Torso block (spine-local: waist pivot at 0). */
+/** Torso shell profile (radius, spine-local height), lathed and squashed front-to-back by TORSO_SZ. */
+const TORSO_PTS: [number, number][] = [
+  [0.0, -0.05], [0.07, -0.046], [0.112, -0.022], [0.148, 0.03], [0.178, 0.11], [0.191, 0.2],
+  [0.185, 0.28], [0.162, 0.327], [0.122, 0.358], [0.07, 0.374], [0.0, 0.378],
+];
+const TORSO_SZ = 0.78;
+const TORSO_PROFILE = () => new THREE.SplineCurve(TORSO_PTS.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(48);
+/** Torso radius at spine-local height y. */
+function torsoR(y: number) {
+  const pts = TORSO_PROFILE();
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    if ((y >= a.y && y <= b.y) || (y <= a.y && y >= b.y)) return a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y || 1);
+  }
+  return 0.18;
+}
+const spline = (pts: [number, number][], n: number) => new THREE.SplineCurve(pts.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(n);
+
+/** The logo's shield without the name or Sahm's face: the two book-page lines and the shield body (from
+ *  logoPaths.ts), extruded. `h` = height in metres, centred on 0, front face at z = 0 (+Z). */
+function shieldGeometry(h: number, depth: number) {
+  const loader = new SVGLoader();
+  const shapes: THREE.Shape[] = [];
+  for (const [d, k] of SHIELD_PATHS) {
+    if (k !== 'ink') continue;
+    for (const p of loader.parse(`<svg xmlns="http://www.w3.org/2000/svg"><path d="${d}"/></svg>`).paths) shapes.push(...SVGLoader.createShapes(p));
+  }
+  const g = new THREE.ExtrudeGeometry(shapes, { depth, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.0015, bevelSegments: 2, curveSegments: 12 });
+  const s = h / SHIELD_BOX.h;
+  // SVG y points down: flip, centre the box, scale to size, front face at z = 0
+  // (mirroring y and z together keeps the faces pointing outward)
+  g.translate(-(SHIELD_BOX.x + SHIELD_BOX.w / 2), -(SHIELD_BOX.y + SHIELD_BOX.h / 2), 0);
+  g.scale(s, -s, -1);
+  g.translate(0, 0, depth);
+  return toCreasedNormals(g, Math.PI / 3);
+}
+
+/** A limb shell lathed from (radius, y) points listed bottom to top, closed at both ends with rounded caps. */
+function limb(pts: [number, number][]) {
+  const [r0, y0] = pts[0];
+  const [r1, y1] = pts[pts.length - 1];
+  const all: [number, number][] = [[0, y0 - r0 * 0.45], [r0 * 0.7, y0 - r0 * 0.3], ...pts, [r1 * 0.7, y1 + r1 * 0.3], [0, y1 + r1 * 0.45]];
+  const curve = new THREE.SplineCurve(all.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(40);
+  curve[0].x = 0;
+  curve[curve.length - 1].x = 0;
+  return new THREE.LatheGeometry(curve, 40);
+}
 
 let cache: RobotGeo | null = null;
 
 export function robotGeometry(): RobotGeo {
   if (cache) return cache;
-  const headScale = M([0, 0, 0], [0, 0, 0], [HEAD.SX, 1, HEAD.SZ]);
-  const earX = HEAD.R * HEAD.SX;
+  const W = RC.white;
+  const J = RC.trim; // soft grey joints
 
+  // ---- head: one moulded shell (the logo outline) with the logo's navy glass screen
   const head = merge([
-    [new THREE.LatheGeometry(headProfile(), 48), RC.white, headScale],
-    // neck (hidden mostly inside the head and torso)
-    [cyl(0.072, 0.078, 0.075, 20), RC.joint, M([0, -0.02, 0])],
-    // ear pods
-    [cyl(0.07, 0.07, 0.034, 28), RC.teal, M([earX + 0.006, 0.175, 0], [0, 0, Math.PI / 2])],
-    [cyl(0.07, 0.07, 0.034, 28), RC.teal, M([-earX - 0.006, 0.175, 0], [0, 0, Math.PI / 2])],
-    [cyl(0.043, 0.047, 0.016, 24), RC.sky, M([earX + 0.027, 0.175, 0], [0, 0, Math.PI / 2])],
-    [cyl(0.043, 0.047, 0.016, 24), RC.sky, M([-earX - 0.027, 0.175, 0], [0, 0, -Math.PI / 2])],
-    // antenna base and stalk
-    [cyl(0.026, 0.036, 0.022, 20), RC.teal, M([0, HEAD.TOP - 0.004, 0])],
-    [cyl(0.0105, 0.0125, 0.06, 12), RC.joint, M([0, HEAD.TOP + 0.03, 0])],
+    [block(headShape(), HEAD.D, HEAD.B, 8), W],
+    // the logo's navy screen
+    [block(roundRectShape(SCREEN.W, SCREEN.H, SCREEN.R), 0.012, 0.004, 3), RC.glass, M([0, SCREEN.CY, SCREEN.Z])],
+    // neck
+    [cyl(0.05, 0.056, 0.085, 24), RC.jointDark, M([0, -0.025, 0])],
+  ]);
+  // the face canvas sits on the screen glass
+  const screen = new THREE.PlaneGeometry(SCREEN.W, SCREEN.H);
+  screen.translate(0, SCREEN.CY, SCREEN.Z + 0.0125);
+
+  // ---- torso: a smooth egg-shaped shell rounding under at the bottom, the logo's shield on the chest
+  const torso = merge([[new THREE.LatheGeometry(TORSO_PROFILE(), 64), W, M([0, 0, 0], [0, 0, 0], [1, 1, TORSO_SZ])]]);
+  const chestY = 0.235;
+  const chestZ = torsoR(chestY) * TORSO_SZ;
+  const torsoKit = merge([
+    // the logo's book-top shield (no name, no face), in navy relief
+    [shieldGeometry(0.11, 0.016), RC.glass, M([0, chestY, chestZ + 0.005], [-0.16, 0, 0])],
   ]);
 
-  const screenG = new THREE.CylinderGeometry(SCREEN.R, SCREEN.R, SCREEN.Y1 - SCREEN.Y0, 40, 1, true, -SCREEN.THETA / 2, SCREEN.THETA);
-  screenG.applyMatrix4(M([0, (SCREEN.Y0 + SCREEN.Y1) / 2, 0], [0, 0, 0], [HEAD.SX, 1, HEAD.SZ]));
-
-  const antennaBall = sphere(0.031, 20, 14);
-  antennaBall.translate(0, HEAD.TOP + 0.058, 0);
-
-  // torso: textured lathe (front at +Z); u = 0.5 at the front, v = height
-  const torso = new THREE.LatheGeometry(torsoProfile(), 56, -Math.PI, Math.PI * 2);
-  torso.applyMatrix4(M([0, 0, 0], [0, 0, 0], [1, 1, TORSO_SZ]));
-  {
-    const pos = torso.attributes.position as THREE.BufferAttribute;
-    const uv = torso.attributes.uv as THREE.BufferAttribute;
-    const y0 = TORSO_PTS[0][1];
-    const y1 = TORSO_PTS[TORSO_PTS.length - 1][1];
-    for (let i = 0; i < pos.count; i++) uv.setY(i, (pos.getY(i) - y0) / (y1 - y0));
-    uv.needsUpdate = true;
-  }
-
-  // chest badge: a short cylinder whose top cap faces forward
-  const badge = cyl(0.058, 0.06, 0.014, 40);
-  const by = 0.238;
-  badge.applyMatrix4(M([0, by, torsoRadius(by) * TORSO_SZ + 0.002], [Math.PI / 2 - 0.1, 0, 0]));
-
+  // ---- hips: no shell. A small hub hidden under the torso, and the legs hang from slim grey hip joints.
   const pelvis = merge([
-    [roundedBox(0.3, 0.13, 0.228, 0.058, 4), RC.white, M([0, -0.022, 0])],
-    [cyl(0.162, 0.165, 0.075, 32), RC.joint, M([0, 0.045, 0], [0, 0, 0], [1, 1, TORSO_SZ])],
-    [sphere(0.058), RC.joint, M([DIM.HIP_X, DIM.HIP_DY, 0])],
-    [sphere(0.058), RC.joint, M([-DIM.HIP_X, DIM.HIP_DY, 0])],
+    [sphere(1, 36, 20), W, M([0, -0.02, 0], [0, 0, 0], [0.09, 0.055, 0.075])],
+    [sphere(0.045), J, M([DIM.HIP_X, DIM.HIP_DY, 0])],
+    [sphere(0.045), J, M([-DIM.HIP_X, DIM.HIP_DY, 0])],
   ]);
 
-  const upperArm = (s: 1 | -1) =>
+  // ---- limbs: tapered moulded shells; round white shoulders, soft grey elbow, knee and ankle joints
+  const upperArm = () =>
     merge([
-      [sphere(0.056), RC.joint],
-      [sphere(0.074, 24, 16), RC.teal, M([s * 0.006, 0.012, 0], [0, 0, 0], [1, 0.78, 1])],
-      [capsule(0.047, 0.088), RC.white, M([0, -0.088, 0])],
+      [sphere(0.063, 32, 22), W],
+      [limb([[0.03, -0.148], [0.042, -0.135], [0.046, -0.1], [0.047, -0.05], [0.045, -0.03]]), W],
     ]);
-
-  // lathe profiles go bottom -> top
-  const forearmProfile = () =>
-    dedupe([...arcOut(0, -0.152, 0.055, -0.118, 6), new THREE.Vector2(0.053, -0.1), new THREE.Vector2(0.046, -0.05), new THREE.Vector2(0.043, -0.012), new THREE.Vector2(0, -0.012)]);
   const forearm = () =>
     merge([
-      [sphere(0.047), RC.joint],
-      [new THREE.LatheGeometry(forearmProfile(), 24), RC.white],
-      [cyl(0.058, 0.058, 0.03, 28), RC.sky, M([0, -0.112, 0])],
+      [sphere(0.037), J],
+      [limb([[0.036, -0.135], [0.05, -0.122], [0.051, -0.1], [0.045, -0.055], [0.038, -0.025]]), W],
     ]);
-
-  const hand = (s: 1 | -1) =>
+  const hand = () =>
     merge([
-      [sphere(0.03, 16, 12), RC.joint],
-      [roundedBox(0.04, 0.074, 0.09, 0.018, 4), RC.white, M([0, -0.044, 0])],
-      [roundedBox(0.008, 0.042, 0.052, 0.004, 2), RC.sky, M([-s * 0.0195, -0.05, -0.004])],
+      [sphere(0.028, 16, 12), W],
+      [roundedBox(0.042, 0.074, 0.09, 0.02, 4), W, M([0, -0.044, 0])],
     ]);
-
-  const thigh = merge([[capsule(0.06, 0.096), RC.white, M([0, -0.1, 0])]]);
-
-  const shinProfile = () =>
-    dedupe([...arcOut(0, -0.19, 0.066, -0.15, 6), new THREE.Vector2(0.066, -0.14), new THREE.Vector2(0.056, -0.06), new THREE.Vector2(0.052, 0.0), new THREE.Vector2(0, 0.01)]);
+  const thigh = merge([[limb([[0.052, -0.2], [0.06, -0.18], [0.064, -0.11], [0.068, -0.055], [0.064, -0.02]]), W]]);
+  // the shin shell reaches up over the knee joint and flares a little at the ankle
   const shin = merge([
-    [sphere(0.052), RC.joint],
-    [new THREE.LatheGeometry(shinProfile(), 28), RC.white],
-    [cyl(0.07, 0.07, 0.03, 28), RC.teal, M([0, -0.125, 0])],
+    [sphere(0.04), J],
+    [limb([[0.052, -0.178], [0.06, -0.165], [0.058, -0.1], [0.06, -0.04], [0.056, 0.0]]), W],
   ]);
-
+  // feet: a smooth dome shoe on a navy sole, toe forward
+  const soleShape = roundRectShape(0.13, 0.235, 0.062);
+  const sole = new THREE.ExtrudeGeometry(soleShape, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelOffset: -0.006, bevelSegments: 3, curveSegments: 16 });
+  sole.rotateX(-Math.PI / 2); // shape y -> -z, extrude z -> +y
+  const footZ = 0.04;
+  const footY = -DIM.ANKLE_H + 0.006;
   const foot = merge([
-    [sphere(0.046), RC.joint],
-    [roundedBox(0.13, 0.1, 0.236, 0.034, 4), RC.white, M([0, -DIM.ANKLE_H + 0.02 + 0.05, 0.045])],
-    [roundedBox(0.14, 0.032, 0.246, 0.014, 3), RC.teal, M([0, -DIM.ANKLE_H + 0.016, 0.045])],
+    [sphere(0.034), J],
+    [toCreasedNormals(sole, Math.PI / 3), RC.glass, M([0, footY - 0.006, footZ])],
+    [new THREE.SphereGeometry(1, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), W, M([0, footY + 0.022, footZ + 0.006], [0, 0, 0], [0.062, 0.085, 0.112])],
   ]);
 
-  const fingerA = merge([[capsule(FINGER.R, FINGER.A, 4, 10), RC.white, M([0, -FINGER.A / 2, 0])]]);
-  const fingerB = merge([[capsule(FINGER.R, FINGER.B, 4, 10), RC.white, M([0, -FINGER.B / 2, 0])]]);
+  const fingerA = merge([[capsule(FINGER.R, FINGER.A, 4, 10), W, M([0, -FINGER.A / 2, 0])]]);
+  const fingerB = merge([[capsule(FINGER.R, FINGER.B, 4, 10), W, M([0, -FINGER.B / 2, 0])]]);
 
   cache = {
     head,
-    screen: screenG,
-    antennaBall,
+    screen,
     torso,
-    badge,
+    torsoKit,
     pelvis,
-    upperArm: { l: upperArm(1), r: upperArm(-1) },
+    upperArm: { l: upperArm(), r: upperArm() },
     forearm: { l: forearm(), r: forearm() },
-    hand: { l: hand(1), r: hand(-1) },
+    hand: { l: hand(), r: hand() },
     thigh,
     shin,
     foot,
@@ -272,90 +295,46 @@ export function robotGeometry(): RobotGeo {
 
 /* ------------------------------------------------------------------ materials */
 
-let mats: { shell: THREE.MeshStandardMaterial; torso: THREE.MeshStandardMaterial; badge: THREE.Material[] } | null = null;
+let mats: { shell: THREE.Material } | null = null;
 
+/** One material for the whole robot (colours come from the vertices). */
 export function robotMaterials() {
   if (mats) return mats;
-  const shell = new THREE.MeshStandardMaterial({ vertexColors: true, color: '#ffffff', roughness: 0.3, metalness: 0.02 });
-  const torso = new THREE.MeshStandardMaterial({ map: torsoTexture(), roughness: 0.3, metalness: 0.02 });
-  const badgeFace = new THREE.MeshStandardMaterial({ map: badgeTexture(), roughness: 0.35, emissive: '#ffffff', emissiveMap: badgeTexture(), emissiveIntensity: 0.12 });
-  const badgeSide = new THREE.MeshStandardMaterial({ color: RC.teal, roughness: 0.35 });
-  mats = { shell, torso, badge: [badgeSide, badgeFace, badgeSide] };
+  // hard glossy plastic: a clear coat over a smooth base, so it reads as moulded plastic, not clay
+  const shell = new THREE.MeshPhysicalMaterial({ vertexColors: true, color: '#ffffff', roughness: 0.38, metalness: 0.0, clearcoat: 1, clearcoatRoughness: 0.08 });
+  mats = { shell };
   return mats;
 }
 
-/** Torso paint: teal belt, panel lines, teal back plate with vents. */
-function torsoTexture() {
-  return canvasTexture('robot-torso-v2', 1024, 512, (ctx, w, h) => {
-    const yOf = (y: number) => {
-      const y0 = TORSO_PTS[0][1];
-      const y1 = TORSO_PTS[TORSO_PTS.length - 1][1];
-      return h - ((y - y0) / (y1 - y0)) * h;
-    };
-    const uOf = (phi: number) => ((phi + Math.PI) / (Math.PI * 2)) * w;
-    ctx.fillStyle = RC.white;
-    ctx.fillRect(0, 0, w, h);
-    const rr = (x0: number, y0: number, x1: number, y1: number, r: number) => {
-      ctx.beginPath();
-      ctx.roundRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0), r);
-    };
-    // teal belt band
-    ctx.fillStyle = RC.teal;
-    ctx.fillRect(0, yOf(0.038), w, yOf(-0.016) - yOf(0.038));
-    ctx.fillStyle = '#0E9384';
-    ctx.fillRect(0, yOf(0.038), w, 5);
-    // soft panel lines
-    ctx.strokeStyle = '#D9E1E8';
-    ctx.lineWidth = 4;
-    for (const phi of [-1.15, 1.15]) {
-      ctx.beginPath();
-      ctx.moveTo(uOf(phi), yOf(0.04));
-      ctx.lineTo(uOf(phi), yOf(0.3));
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.moveTo(0, yOf(0.33));
-    ctx.lineTo(w, yOf(0.33));
-    ctx.stroke();
-    // teal ring behind the badge
-    // back plate (around phi = +-PI, split across the seam)
-    for (const cx of [0, w]) {
-      ctx.fillStyle = RC.teal;
-      rr(cx - uOf(-Math.PI + 0.62), yOf(0.3), cx + uOf(-Math.PI + 0.62), yOf(0.085), 36);
-      ctx.fill();
-      ctx.strokeStyle = RC.sky;
-      ctx.lineWidth = 12;
-      for (let i = 0; i < 3; i++) {
-        const y = yOf(0.25 - i * 0.045);
-        ctx.beginPath();
-        ctx.moveTo(cx - 56, y);
-        ctx.lineTo(cx + 56, y);
-        ctx.stroke();
-      }
-    }
-  });
-}
+/* ------------------------------------------------------------------ stop paddle */
 
-/** Round chest badge with the «الراشد» logo. */
-export function badgeTexture() {
-  return canvasTexture('robot-badge-v3', 256, 256, (ctx, w, h) => {
-    ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = RC.teal;
-    ctx.fillRect(0, 0, w, h);
-    ctx.beginPath();
-    ctx.arc(w / 2, h / 2, w * 0.43, 0, Math.PI * 2);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fill();
-    ctx.save();
-    ctx.translate(w / 2, h / 2);
-    // the cylinder cap's UVs are a quarter turn off: draw rotated so the logo reads upright
-    ctx.rotate(-Math.PI / 2);
-    ctx.font = `700 ${Math.round(w * 0.3)}px ${FONT_FAMILY}`;
-    ctx.fillStyle = RC.teal;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.direction = 'rtl';
-    ctx.fillText('الراشد', 0, w * 0.035);
-    ctx.restore();
-  });
+let paddleParts: { pole: THREE.BufferGeometry; disc: THREE.BufferGeometry; face: THREE.BufferGeometry; mats: THREE.Material[] } | null = null;
+
+/** Sahm's round «قف» stop paddle, built in a hand socket's frame (grip at 0, sign above the fist, facing +Z). */
+export function makeStopPaddle(): THREE.Group {
+  if (!paddleParts) {
+    const pole = cyl(0.011, 0.011, 0.24, 10);
+    pole.translate(0, 0.08, 0);
+    const disc = cyl(0.105, 0.105, 0.012, 36);
+    disc.rotateX(Math.PI / 2);
+    disc.translate(0, 0.27, 0);
+    const face = new THREE.CircleGeometry(0.1, 36);
+    face.translate(0, 0.27, 0.0065);
+    const faceMat = new THREE.MeshBasicMaterial({ map: stopTexture(true), transparent: true, alphaTest: 0.3, toneMapped: false, side: THREE.DoubleSide });
+    paddleParts = {
+      pole,
+      disc,
+      face,
+      mats: [new THREE.MeshStandardMaterial({ color: '#8A94A6', roughness: 0.4 }), new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: 0.4 }), faceMat],
+    };
+  }
+  const g = new THREE.Group();
+  const [mp, md, mf] = paddleParts.mats;
+  g.add(new THREE.Mesh(paddleParts.pole, mp), new THREE.Mesh(paddleParts.disc, md));
+  const front = new THREE.Mesh(paddleParts.face, mf);
+  const back = new THREE.Mesh(paddleParts.face, mf);
+  back.rotation.y = Math.PI;
+  g.add(front, back);
+  for (const o of g.children) o.castShadow = true;
+  return g;
 }

@@ -2,6 +2,7 @@
 import { renderGender } from '../core/gender';
 import type { Gender } from '../core/types';
 import { EXAM_LABELS, EXAM_LINES } from '../content/data/exam';
+import { drawWordmark } from '../core/brand';
 
 export type Tier = 'gold' | 'silver' | 'bronze';
 
@@ -90,12 +91,8 @@ export function drawCertificate(canvas: HTMLCanvasElement, c: CertInput): void {
   ctx.strokeRect(78, 78, W - 156, H - 156);
   ctx.setLineDash([]);
 
-  // logo (teal word with a darker toy edge and the amber antenna light)
-  ctx.font = `700 150px ${FONT}`;
-  ctx.fillStyle = '#0B8C7E';
-  ctx.fillText(EXAM_LABELS.logo, W / 2, 262 + 8);
-  ctx.fillStyle = '#14B8A6';
-  ctx.fillText(EXAM_LABELS.logo, W / 2, 262);
+  // the Alrasheed wordmark (the ش's dots are Sahm's hard hat)
+  drawWordmark(ctx, W / 2, 262, 150, ink);
   ctx.fillStyle = ink;
   ctx.font = `500 44px ${FONT}`;
   ctx.fillText(EXAM_LABELS.school, W / 2, 346);

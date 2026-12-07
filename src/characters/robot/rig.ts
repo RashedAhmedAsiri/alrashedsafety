@@ -23,7 +23,7 @@
 import * as THREE from 'three';
 
 export const DIM = {
-  /** Total height to the top of the antenna light. */
+  /** Nominal height (top of the head 1.36; the ear tips reach 1.47). */
   HEIGHT: 1.45,
   PELVIS_Y: 0.55,
   HIP_X: 0.1,

@@ -1,7 +1,7 @@
 import type { Gender, SpeechPart } from '../core/types';
 import { useApp } from '../core/store';
 import { plainForVoice } from './ssml';
-import { chunkText, edgeTtsUrl, EDGE_TTS_MAX_CHARS, netTtsUrl, seTtsUrl } from './netTts';
+import { chunkText, edgeTtsUrl, EDGE_TTS_MAX_CHARS, netTtsUrl } from './netTts';
 // OWNER: voice worker. Keep these exports and signatures exactly (SpeakOpts, speak, stopSpeech, estimateDuration).
 //
 // Sources, in order (see docs/voice.md):
@@ -217,7 +217,7 @@ let unlocked = false;
 function gestureSeen(): boolean {
   if (unlocked) return true;
   const ua = (navigator as unknown as { userActivation?: { hasBeenActive: boolean } }).userActivation;
-  return ua ? !!ua.hasBeenActive : sawGesture;
+  return !!ua?.hasBeenActive;
 }
 
 function getCtx(): AudioContext | null {
@@ -571,17 +571,7 @@ function warnOnce(id: string, msg: string) {
 export function isVoiceLocked(): boolean {
   if (!isBrowser || unlocked) return false;
   const ua = (navigator as unknown as { userActivation?: { hasBeenActive: boolean } }).userActivation;
-  // Safari (and older browsers) have no userActivation: count our own first tap instead.
-  return ua ? !ua.hasBeenActive : !sawGesture;
-}
-
-let sawGesture = false;
-if (isBrowser) {
-  const mark = () => {
-    sawGesture = true;
-    for (const e of ['pointerdown', 'touchend', 'mousedown', 'keydown', 'click']) window.removeEventListener(e, mark, true);
-  };
-  for (const e of ['pointerdown', 'touchend', 'mousedown', 'keydown', 'click']) window.addEventListener(e, mark, true);
+  return !!ua && !ua.hasBeenActive;
 }
 
 /**
@@ -840,7 +830,7 @@ async function playEdge(text: string, s: Session): Promise<boolean> {
   return any;
 }
 
-function playNet(text: string, s: Session, urlFor: (chunk: string) => string = netTtsUrl): Promise<boolean> {
+function playNet(text: string, s: Session): Promise<boolean> {
   if (!isBrowser || typeof Audio === 'undefined') return Promise.resolve(false);
   const chunks = chunkText(plainForVoice(text));
   if (!chunks.length) return Promise.resolve(false);
@@ -863,7 +853,7 @@ function playNet(text: string, s: Session, urlFor: (chunk: string) => string = n
     const mk = (chunk: string) => {
       const a = new Audio();
       a.preload = 'auto';
-      a.src = urlFor(chunk);
+      a.src = netTtsUrl(chunk);
       return a;
     };
     let next: HTMLAudioElement | null = chunks.length ? mk(chunks[0]) : null;
@@ -969,11 +959,11 @@ function playTimed(text: string, s: Session): Promise<boolean> {
 /* ------------------------------------------------------------------ public API */
 
 /** Which source the last speak() used (for dev pages and tests). */
-export let lastSource: 'recorded' | 'live' | 'edge' | 'tts' | 'net' | 'se' | 'timed' | null = null;
+export let lastSource: 'recorded' | 'live' | 'edge' | 'tts' | 'net' | 'timed' | null = null;
 
-export type VoiceTier = 'recorded' | 'edge' | 'tts' | 'net' | 'se';
+export type VoiceTier = 'recorded' | 'edge' | 'tts' | 'net';
 /** The one place that sets the order of voice sources (live audio always goes first, the timed mouth last). */
-export const VOICE_TIER_ORDER: VoiceTier[] = ['recorded', 'edge', 'tts', 'net', 'se'];
+export const VOICE_TIER_ORDER: VoiceTier[] = ['recorded', 'edge', 'tts', 'net'];
 /** Tier that produced the last line (null before any, 'timed' = silent mouth). */
 export function getVoiceTier(): typeof lastSource {
   return lastSource;
@@ -1016,9 +1006,6 @@ export async function speak(opts: SpeakOpts): Promise<void> {
       } else if (tier === 'net' && text.trim()) {
         played = await playNet(text, s);
         if (played) lastSource = 'net';
-      } else if (tier === 'se' && text.trim()) {
-        played = await playNet(text, s, seTtsUrl);
-        if (played) lastSource = 'se';
       }
     }
     if (!played && !s.aborted) {

@@ -86,6 +86,7 @@ export default [
     org.play('idle');
     c.sfx('bell');
     c.status('walking');
-    await c.robot.walkTo([w(0, -9.0), w(-0.5, -12)], { speed: 1.3 });
+    // a step west first, so he passes the organizer with room to spare instead of brushing his robe
+    await c.robot.walkTo([w(0.05, -7.9), w(-0.4, -9.2), w(-0.5, -12)], { speed: 1.3 });
   }),
 ];

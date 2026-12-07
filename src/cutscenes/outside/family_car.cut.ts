@@ -41,24 +41,32 @@ export default [
     const s1 = c.actor('s1');
     const car = c.prop('car', 'car', { pos: ENTRY[0], rotY: CAR_ROT, params: CARP });
 
-    // 1 (0-3): the sedan pulls into spot 3 and stops; only then S1 walks toward the FRONT door.
+    // 1 (0-3): the sedan pulls into spot 3 and stops; S1 runs round the FRONT of the car toward the street-side
+    // front door (the mistake the scene teaches). Seen from a little higher, over the car's roof.
     c.sfx('carPass', { volume: 0.25 });
     await wide(c);
     await car.drive(ENTRY, 5.5);
     c.sfx('busEngine', { loop: true, volume: 0.12 });
+    await c.cam({ pos: W(c, -26.4, -8.6, 2.3), look: W(c, -33.8, -5.8, 0.6), fov: 55, dur: 0.6 });
     c.expr('surprised');
     c.sfx('footsteps', { volume: 0.5 });
-    await s1.walkTo(W(c, -32.6, -8.05), { speed: 1.3 });
+    // round the nose (front bumper about x -34.2) with room to spare, to the driver-side front door
+    await s1.walkTo([W(c, -33.4, -8.0), W(c, -35.2, -7.4), W(c, -35.3, -5.0), W(c, -33.0, -4.85)], { speed: 2.6, clip: 'run' });
     c.stopSfx('footsteps');
 
-    // 2 (3-5): Alrashed: not the front seat. S1 steps back; he points at the rear door.
-    await shots.two(c, r, s1, { heading: H, zoom: 0.8, dur: 0 });
+    // 2 (3-5): Alrashed calls him back with a wave; S1 comes back round to the sidewalk. Alrashed shakes his head
+    // at the front seat and points to the rear door on the sidewalk side.
     c.expr('warning');
     c.sfx('beep', { volume: 0.4 });
     r.face(s1.pos());
-    await Promise.all([r.play('headShake', { dur: 1.4 }), s1.play('stopStepBack', { dur: 1.2 })]);
-    await s1.walkTo(W(c, -31.3, -8.2), { speed: 1.0 });
+    c.status('waving');
+    await r.play('wave', { dur: 1.2 });
+    c.status('explaining');
+    await s1.walkTo([W(c, -35.3, -5.0), W(c, -35.2, -7.4), W(c, -31.3, -8.2)], { speed: 1.4 });
+    await shots.two(c, r, s1, { heading: H, zoom: 0.8, dur: 0 });
     s1.face(r.pos());
+    r.face(W(c, -33.0, -7.3));
+    await r.play('headShake', { dur: 1.2 });
     c.expr('smile');
     r.face(W(c, -31.4, -7.3));
     await r.play('point', { dur: 1.8 });

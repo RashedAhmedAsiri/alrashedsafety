@@ -81,7 +81,7 @@ function aimDir(s: Side, c: ClipCtx, fallback: [number, number, number]) {
   return new THREE.Vector3(fallback[0] * sideSign(s), fallback[1], fallback[2]);
 }
 /** Which arm should gesture toward the target: the left one if it is clearly to his left. */
-const sideFor = (c: ClipCtx): Side => (c.target && c.target.x > 0.35 && !c.holdL ? 'l' : c.holdR && !c.holdL ? 'l' : 'r');
+export const sideFor = (c: ClipCtx): Side => (c.target && c.target.x > 0.35 && !c.holdL ? 'l' : c.holdR && !c.holdL ? 'l' : 'r');
 
 /** Idle life: breathing, small weight shifts and head drift. Used under most standing clips. */
 function idleBase(p: Pose, t: number, amount = 1) {

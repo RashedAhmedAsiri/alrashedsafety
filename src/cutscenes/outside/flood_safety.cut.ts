@@ -67,7 +67,8 @@ export default [
     c.status('walking');
     c.sfx('footsteps', { loop: true });
     go(s1.walkTo([wp(c, -18.6, 13.9), wp(c, -19.4, 11.6)], { speed: 1.15 }));
-    const walk = c.robot.walkTo([wp(c, -18.8, 13.1), wp(c, -19.6, 10.8)], { speed: 1.15 });
+    // (first along z 14.15: the straight line to the strip ran through the warning post at (-17.15, 13.4))
+    const walk = c.robot.walkTo([wp(c, -17.6, 14.15), wp(c, -18.8, 13.1), wp(c, -19.6, 10.8)], { speed: 1.15 });
     await shots.follow(c, c.robot, walk, { heading: SOUTH + 0.5, with: [s1], dur: 0.6 });
     c.stopSfx('footsteps');
 

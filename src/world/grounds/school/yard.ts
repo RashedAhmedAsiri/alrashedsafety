@@ -101,14 +101,13 @@ function buildStage(B: Batches) {
     dry.disc([sx, s.h + 1.7, s.z0 + 1.38], 0.22, '#5B6470');
     dry.disc([sx, s.h + 1.95, s.z0 + 1.38], 0.1, '#5B6470');
   }
-  // flag pole beside the stage (school flag = logo panel)
+  // flag pole beside the stage with a plain school-colour flag
   const fx = 2.2;
   const fz = -34.4;
   dry.cyl([fx, 3.5, fz], 0.08, 7.0, COL.metal, { seg: 8 });
   dry.sphere([fx, 7.05, fz], [0.2, 0.2, 0.2], '#F7C531');
   dry.cyl([fx, 0.1, fz], 0.7, 0.2, COL.sand, { seg: 12 });
-  B.sign.quad([fx + 0.95, 6.2, fz], 1.8, 0.675, 0, uvOf('logo'));
-  B.sign.quad([fx + 0.95, 6.2, fz], 1.8, 0.675, Math.PI, uvOf('logo'));
+  dry.box([fx + 0.95, 6.2, fz], [1.8, 0.675, 0.03], COL.teal);
 }
 
 /* ------------------------------------------------------------ furniture / planting */
