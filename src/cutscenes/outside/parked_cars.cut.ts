@@ -119,7 +119,9 @@ export default [
     await suv.moveTo(wp(c, 67.9, SUV[1]), 3.0, 'inOut');
     suv.set({ params: { lights: 'off', body: 'suv' } });
     void c.cam({ pos: wp(c, 59.0, -13.0, 3.6), look: wp(c, 66.5, -10.0, 0.6), fov: 55, dur: 3.2, ease: 'inOut' });
-    await suv.drive([wp(c, 67.9, -17.5), wp(c, 67.9, -8.5), wp(c, 66.0, -3.6), wp(c, 60, -1.75), wp(c, 30, -1.75)], 4.0);
+    // cut once it has left the lot (about 5 s): waiting for the whole drive held ~8 s on the empty lot
+    void suv.drive([wp(c, 67.9, -17.5), wp(c, 67.9, -8.5), wp(c, 66.0, -3.6), wp(c, 60, -1.75), wp(c, 30, -1.75)], 4.0);
+    await c.wait(5.0);
 
     // After 2 (4-7): the aisle is clear; Alrashed fetches the ball from behind the bays.
     c.robot.place(wp(c, 66.4, -16.8), Math.PI);

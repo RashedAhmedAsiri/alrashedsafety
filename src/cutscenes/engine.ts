@@ -8,6 +8,16 @@ import { abortable, abortError, isAbort, sleep } from '../engine/abort';
 import { clock } from '../engine/clock';
 import { cancelTurn, facingAngle, turnActor } from '../engine/driver';
 import { switchLocation } from '../engine/travel';
+import { rig } from '../engine/rig';
+
+/** Rendered frame of the last camera cut, and of each actor's last place(): a face() in the same frame as either is
+ * an instant set-up (nobody has seen the old facing yet); any later face() is a visible, smooth turn (an instant one
+ * read as the character spinning round in one frame). */
+let cutFrame = -1;
+const placedFrame = new Map<string, number>();
+useStage.subscribe((s, p) => {
+  if (s.shot !== p.shot) cutFrame = rig.frame;
+});
 
 // OWNER: engine worker. Implements CutsceneCtx over the stage store. Keep exports exactly.
 
@@ -175,6 +185,7 @@ export function createCutsceneCtx(location: LocationId, signal: AbortSignal): Cu
         if (!a) return;
         const prev = a.move?.onArrive;
         cancelTurn(id);
+        placedFrame.set(id, rig.frame);
         st().patchActor(id, { pos: copy3(pos), ...(rotY !== undefined ? { rotY } : {}), move: undefined });
         prev?.();
       },
@@ -185,6 +196,11 @@ export function createCutsceneCtx(location: LocationId, signal: AbortSignal): Cu
         // While he speaks ('during' parts) a turn is seen on camera, so it is a quick smooth turn, not a snap.
         if (runtime.speechActive && a.visible && !a.move) {
           turnActor(id, rotY, 10);
+          return;
+        }
+        const seen = rig.frame > Math.max(cutFrame, placedFrame.get(id) ?? -1);
+        if (seen && a.visible && !a.move && rig.live) {
+          turnActor(id, rotY, 8);
           return;
         }
         cancelTurn(id);
@@ -349,6 +365,7 @@ export function createCutsceneCtx(location: LocationId, signal: AbortSignal): Cu
         return h;
       }
       cancelTurn(id);
+      placedFrame.set(id, rig.frame);
       const old = st().actors[id];
       old?.move?.onArrive?.();
       st().upsertActor({

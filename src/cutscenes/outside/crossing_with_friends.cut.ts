@@ -149,7 +149,10 @@ export default [
       s1.walkTo(w(-0.62, -3.75), { speed: 0.9, clip: 'holdHands' }),
       s2.walkTo(w(0.62, -3.75), { speed: 0.9, clip: 'holdHands' }),
     );
-    await shots.follow(c, c.robot, toCurb, { heading: EAST - 0.55, with: [s1, s2] });
+    // from the front, out on the road ahead of them: from the side the three stood in one line and the nearest boy
+    // hid the others (and filled the edge of the frame)
+    await c.cam({ pos: w(2.4, -0.4, 1.35), look: w(0, -4.4, 0.85), fov: 52, dur: 0 });
+    await toCurb;
     c.stopSfx('footsteps');
     s1.play('holdHands');
     s2.play('holdHands');
@@ -158,7 +161,9 @@ export default [
     // After 2 (2-5): all look left, right, left; a car approaches slowly and stops before the zebra.
     c.expr('lookLRL');
     c.sfx('carPass', { volume: 0.35 });
-    await shots.two(c, c.robot, w(7.2, -1.75), { heading: EAST + 0.5, zoom: 0.65, dur: 0 });
+    // from across the street, looking back at their faces as they look left, right, left; the car comes in from
+    // the right of the frame (from behind them it was only the backs of three heads)
+    await c.cam({ pos: w(-3.0, 4.6, 1.35), look: w(2.2, -3.0, 0.9), fov: 50, dur: 0 });
     car.set({ pos: w(26, -1.75), params: { lights: 'brake' } });
     void car.drive([w(26, -1.75), w(7.2, -1.75)], 6.5);
     void s1.play('lookLRL', { dur: 2.6 });
@@ -179,7 +184,11 @@ export default [
       s1.walkTo(w(-0.62, 4.4), { speed: 1.5, clip: 'holdHands' }),
       s2.walkTo(w(0.62, 4.4), { speed: 1.5, clip: 'holdHands' }),
     );
-    await shots.follow(c, c.robot, crossing, { heading: EAST - 0.55, with: [s1, s2], zoom: 1.1 });
+    // from the far sidewalk ahead of them, so all three show side by side, hand in hand, with the stopped car
+    // behind them; the camera tilts with them as they come across
+    await c.cam({ pos: w(2.6, 6.8, 1.5), look: w(0, -2.5, 0.9), fov: 38, dur: 0 });
+    void c.cam({ pos: w(2.6, 6.8, 1.5), look: w(0, 2.5, 0.9), fov: 46, dur: 3.6, ease: 'inOut' });
+    await crossing;
     c.stopSfx('footsteps');
     car.set({ params: { lights: 'off' } });
     void car.drive([w(7.2, -1.75), w(-60, -1.75)], 5);

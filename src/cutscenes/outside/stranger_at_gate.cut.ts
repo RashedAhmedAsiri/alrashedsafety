@@ -130,8 +130,9 @@ export default [
     await Promise.all([gwalk, back]);
     s1.face(W(c, -1.0, -4));
     guard.face(W(c, 4, -6.5));
-    await mleave;
-    man.remove();
+    // the father's car comes while the man is still walking off (waiting for him to reach x 10 held a still
+    // shot for ~7 s)
+    await Promise.race([mleave, c.wait(1.2)]);
 
     // 4 (8-11 s): S1's father arrives on the street; Alrashed waves to him.
     c.expr('hearts');
@@ -140,5 +141,7 @@ export default [
     await car.drive([W(c, 16, -1.75), W(c, -1.0, -1.75)], 6);
     c.robot.face(W(c, -1.0, -4));
     await c.robot.play('wave', { dur: 2.2 });
+    await mleave;
+    man.remove();
   }),
 ];

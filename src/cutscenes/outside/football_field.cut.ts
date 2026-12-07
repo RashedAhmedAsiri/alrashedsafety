@@ -18,7 +18,9 @@ const GOAL = { x: 39, z: -13 };
 const SOUTH = Math.PI;
 /** Alrashed in the goal mouth facing the pitch (north), the boys in an arc on both sides of him. */
 const TALK = { x: 38.9, z: -14.4 };
-const ARC = [-1.75, -1.3, -0.8, 0.8, 1.3, 1.75].map((a) => [TALK.x + Math.sin(a) * 1.7, TALK.z - Math.cos(a) * 1.7] as [number, number]);
+// three boys each side of him in a shallow arc, 0.8 m apart in x: an arc by angle put two boys on the same x, so from
+// the camera one stood inside the other
+const ARC: [number, number][] = [[36.3, -14.5], [37.1, -14.9], [37.9, -15.3], [39.9, -15.3], [40.7, -14.9], [41.5, -14.5]];
 
 export default [
   cutscene('football_field', 'setup', async (c) => {
@@ -37,7 +39,7 @@ export default [
     c.prop('ball', 'ball', { pos: W(c, 39, -15.2, 0), params: { kind: 'football' } });
     await shots.wide(c, W(c, 37.5, -16.5), SOUTH, { zoom: 1.1, dur: 0 });
     c.actor('s2').walkTo(W(c, 39.5, -19.5), { speed: 2.2, clip: 'run' });
-    c.actor('s3').walkTo(W(c, 36, -20), { speed: 2.2, clip: 'run' });
+    c.actor('s3').walkTo(W(c, 34.2, -22.5), { speed: 2.2, clip: 'run' }); // (not to 36,-20: the follow shot's camera is there next)
     c.actor('s4').walkTo(W(c, 41, -19), { speed: 2.2, clip: 'run' });
     c.actor('s1').walkTo(W(c, 38.9, -13.8), { speed: 2.6, clip: 'run' });
     await c.wait(1.4);
@@ -69,23 +71,30 @@ export default [
     c.robot.flag('reach', false);
     // cut to the speech framing first (on where everyone will stand), then they walk into it: a camera left in the
     // close spot had the boys walking right through it
-    await shots.two(c, W(c, TALK.x, TALK.z), ARC.map(([x, z]) => W(c, x, z)), { heading: SOUTH, zoom: 0.85, dur: 0 });
     // (the boys come in the last steps from the sides, not from behind the camera)
     IDS.forEach((id, i) => {
       const [x, z] = ARC[i];
       c.actor(id).place(W(c, TALK.x + (x - TALK.x) * 1.7, TALK.z + (z - TALK.z) * 0.6));
     });
-    const gather = [c.robot.walkTo(W(c, TALK.x, TALK.z), { speed: 1.2 }), ...IDS.map((id, i) => c.actor(id).walkTo(W(c, ARC[i][0], ARC[i][1]), { speed: 1.4 }))];
+    // he is already in his spot when the shot opens (walking in, the boys coming from the sides hid him)
+    c.robot.place(W(c, TALK.x, TALK.z), SOUTH);
+    // (everyone is in his start spot before the cut: placed after it, a boy stood in the lens for a frame)
+    await shots.two(c, W(c, TALK.x, TALK.z), ARC.map(([x, z]) => W(c, x, z)), { heading: SOUTH, zoom: 0.85, dur: 0 });
+    const gather = [...IDS.map((id, i) => c.actor(id).walkTo(W(c, ARC[i][0], ARC[i][1]), { speed: 1.4 }))];
     await Promise.race([Promise.all(gather), c.wait(3.5)]);
     c.robot.face(SOUTH);
     IDS.forEach((id) => c.actor(id).face(W(c, TALK.x, TALK.z)));
   }),
 
   cutscene('football_field', 'during', async (c) => {
-    // tap the goal post while explaining
-    c.robot.face(W(c, 36.5, -13));
+    // points to the goal post at his side while explaining; head and chest stay turned to the camera (facing the
+    // post itself turned his back to the camera)
+    c.robot.face(W(c, 36.5, TALK.z));
+    c.robot.flag('turnToCamera', true);
     c.robot.play('point', { dur: 1.8 });
     await c.wait(2);
+    c.robot.flag('turnToCamera', false);
+    c.robot.face(SOUTH);
   }),
 
   cutscene('football_field', 'after', async (c) => {

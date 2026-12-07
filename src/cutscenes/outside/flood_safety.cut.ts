@@ -34,17 +34,18 @@ export default [
     c.expr('warning');
     c.status('walking');
     c.sfx('servo');
-    await shots.follow(c, c.robot, c.robot.walkTo(wp(c, -15.3, 15.0), { speed: 2.4 }), { heading: SOUTH, with: [s1], dur: 0 });
+    await shots.follow(c, c.robot, c.robot.walkTo(wp(c, -15.3, 15.0), { speed: 2.4 }), { heading: SOUTH, with: [s1], zoom: 1.6, dur: 0 }); // (wide enough to hold him from his first step: he starts 5 m from S1)
     c.robot.face(s1.pos());
     c.status('explaining');
     go(c.robot.play('stopHand', { dur: 1.6 }));
     await s1.walkTo(wp(c, -14.2, 14.4), { speed: 0.5, clip: 'stopStepBack' });
 
     // Speech setup: both on the raised side facing the camera (north), the water behind them.
-    s1.place(s1.pos(), SOUTH - 0.4);
-    c.robot.place(wp(c, -15.4, 14.4), SOUTH + 0.3);
+    // (they turn round to us while the camera moves in: placed with the new facing, both spun round in one frame)
+    s1.face(SOUTH - 0.4);
+    void c.robot.walkTo(wp(c, -15.4, 14.4), { speed: 0.8 }).then(() => c.robot.face(SOUTH + 0.3));
     c.expr('worried');
-    await shots.two(c, c.robot, s1, { heading: SOUTH, dur: 1.0 });
+    await shots.two(c, wp(c, -15.4, 14.4), s1, { heading: SOUTH, dur: 1.0 });
   }),
 
   cutscene('flood_safety', 'after', async (c) => {

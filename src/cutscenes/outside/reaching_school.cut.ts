@@ -25,10 +25,12 @@ export default [
     org.face(w(0.8, -7.2));
     c.prop('truck', 'car', { pos: w(-60, 1.75), rotY: 0, params: { ...TRUCK, lights: 'off' } });
     // two boys walk past along the sidewalk toward the school side
-    const a = c.spawn('s1', 'boy', { pos: w(-15, 4.3), rotY: FACE_EAST, spec: SPEC_A, clip: 'walk' });
-    const b = c.spawn('s2', 'boy', { pos: w(-16.4, 4.5), rotY: FACE_EAST, spec: SPEC_B, clip: 'walk' });
-    void a.walkTo(w(26, 4.3), { speed: 1.05 });
-    void b.walkTo(w(26, 4.5), { speed: 1.05 });
+    // (behind him, on the building side of the sidewalk: along z 4.3 they walked between him and the camera,
+    // through the lens and through the bag in his hand)
+    const a = c.spawn('s1', 'boy', { pos: w(-15, 6.5), rotY: FACE_EAST, spec: SPEC_A, clip: 'walk' });
+    const b = c.spawn('s2', 'boy', { pos: w(-16.4, 6.9), rotY: FACE_EAST, spec: SPEC_B, clip: 'walk' });
+    void a.walkTo(w(26, 6.5), { speed: 1.05 });
+    void b.walkTo(w(26, 6.9), { speed: 1.05 });
     await shots.close(c, c.robot, FACE_NORTH, { dur: 0, zoom: 1.2 });
   }),
 
@@ -36,7 +38,7 @@ export default [
     const w = at(c);
     const truck = c.prop('truck', 'car', { pos: w(-60, 1.75), rotY: 0, params: { ...TRUCK, lights: 'off' } });
     // the two boys from the setup have walked on by now: well east of the crossing, out of his way and the camera's
-    for (const [id, x, z] of [['s1', 9.5, 4.3], ['s2', 8.1, 4.5]] as const) {
+    for (const [id, x, z] of [['s1', 9.5, 6.5], ['s2', 8.1, 6.9]] as const) {
       const b = c.actor(id);
       b.place(w(x, z), FACE_EAST);
       void b.walkTo(w(30, z), { speed: 1.05 });
@@ -45,7 +47,7 @@ export default [
     // After 1 (0-2): he walks to the curb and stands still, feet together.
     c.status('walking');
     c.sfx('footsteps', { volume: 0.5 });
-    await shots.follow(c, c.robot, c.robot.walkTo(w(-1.0, 3.85), { speed: 1.4 }), { heading: H, zoom: 0.9 });
+    await shots.follow(c, c.robot, c.robot.walkTo(w(-1.0, 4.15), { speed: 1.4 }), { heading: H, zoom: 0.9 });
     c.stopSfx('footsteps');
     c.robot.face(FACE_NORTH);
     c.robot.play('idle');
@@ -64,6 +66,8 @@ export default [
     c.stopSfx('carPass');
 
     // After 3 (6-10): tracking; he crosses calmly inside the stripes.
+    // the gate swings open while he crosses (opened at the cut to the gate, the moving leaf filled the frame)
+    c.setFlag('gateOpen', true);
     c.status('walking');
     c.expr('happy');
     c.sfx('footsteps', { volume: 0.5 });
@@ -72,12 +76,14 @@ export default [
     void pass.then(() => truck.remove());
 
     // After 4 (10-14): at the gate; the organizer high-fives him; he walks in as the bell rings.
-    c.setFlag('gateOpen', true);
     const org = c.actor('org');
+    // cut to the gate first and let him walk into that frame (the crossing camera stayed put and he walked out of it
+    // past the edge)
+    // (from inside the yard on the west side: the framed two-shot put the camera behind the open gate leaf)
+    await shots.two(c, w(0.75, -7.5), org, { side: -1, zoom: 0.9, dur: 0 });
     await c.robot.walkTo(w(0.75, -7.5), { speed: 1.2 }); // close enough for the high five
     c.robot.face(org.pos());
     org.face(c.robot.pos());
-    await shots.two(c, c.robot, org, { side: -1, zoom: 0.9, dur: 0 });
     c.expr('proud');
     org.play('raiseHand');
     await c.wait(0.3);
@@ -86,7 +92,11 @@ export default [
     org.play('idle');
     c.sfx('bell');
     c.status('walking');
-    // a step west first, so he passes the organizer with room to spare instead of brushing his robe
-    await c.robot.walkTo([w(0.05, -7.9), w(-0.4, -9.2), w(-0.5, -12)], { speed: 1.3 });
+    // he walks in, seen from inside the yard: from the gate camera his way in went right behind the organizer
+    c.cam({ pos: w(-4.6, -13.2, 1.5), look: w(0.0, -8.6, 1.0), fov: 52, dur: 0 });
+    void c.cam({ pos: w(-4.6, -13.2, 1.5), look: w(-0.6, -9.4, 1.0), fov: 54, dur: 2.0, ease: 'inOut' });
+    await c.robot.walkTo([w(-0.2, -8.0), w(-0.8, -9.4), w(-1.1, -10.3)], { speed: 1.3 });
+    c.robot.face(w(-4.6, -13.2));
+    await c.robot.play('wave', { dur: 1.0 });
   }),
 ];

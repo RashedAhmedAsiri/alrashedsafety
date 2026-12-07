@@ -102,7 +102,8 @@ export default [
     c.expr('happy');
     r.face(W(c, 40, -3));
     for (const b of kids) b.face(Math.PI / 2);
-    await c.cam({ pos: W(c, 22.4, -6.5, 1.6), look: W(c, 31, -3.2, 1.3), fov: 54, dur: 0 });
+    // (further back and higher: from 22.4 the nearest boy's head filled a corner of the frame)
+    await c.cam({ pos: W(c, 20.9, -6.7, 2.0), look: W(c, 31, -3.2, 1.2), fov: 54, dur: 0 });
     c.sfx('busEngine', { volume: 0.3 });
     await bp.drive([BUS_FAR, BUS_POS], 7);
     c.sfx('screech', { volume: 0.1 });
@@ -125,7 +126,7 @@ export default [
     s1.hold(null);
     c.sfx('click'); // the ball goes into the backpack
     r.face(W(c, 26.5, -3.3));
-    await c.cam({ pos: W(c, 25.0, -6.6, 2.3), look: bus(c, 3.2, 1.0, 1.3), fov: 50, dur: 0 });
+    await c.cam({ pos: W(c, 25.0, -7.0, 2.6), look: bus(c, 3.2, 1.0, 1.3), fov: 50, dur: 0 });
     const up = (): Vec3[] => [...[...BL.steps].reverse().map((s) => bus(c, s[0], s[2], s[1])), bus(c, BL.doorTop[0], BL.floor, BL.doorTop[1])];
     const front = bus(c, BL.doorTop[0], 0, 2.0);
     c.sfx('footsteps', { volume: 0.4 });
@@ -133,10 +134,11 @@ export default [
       await c.wait(i * 2.0);
       await b.walkTo(W(c, front[0], front[2]), { speed: 1.0 });
       await b.walkTo(up(), { speed: 0.6, clip: 'climbSteps' });
-      b.show(false);
-      sitDown(b, seat(c, SEATS[k][0], SEATS[k][1], -1), fwd(BUS_ROT));
+      // down the aisle to his row (he used to vanish at the top step and pop up in his seat)
+      const [row, side] = SEATS[k];
+      await b.walkTo([bus(c, 2.7, BL.floor, 0.02), bus(c, BL.rowX[row] + 0.4, BL.floor, 0), bus(c, BL.rowX[row] + 0.08, BL.floor, side * 0.12)], { speed: 1.0 });
+      sitDown(b, seat(c, row, side, -1), fwd(BUS_ROT));
       b.flag('backpack', false);
-      b.show(true);
     };
     await Promise.all(kids.map((b, i) => board(b, ORDER[i], i)));
 

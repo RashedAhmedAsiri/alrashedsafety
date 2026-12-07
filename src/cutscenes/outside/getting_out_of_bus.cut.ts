@@ -22,6 +22,9 @@ const QUEUE: Sid[] = ['s1', 's2', 's3', 's4', 's5'];
 const SEATS: Record<Sid, [number, -1 | 1]> = { s1: [0, 1], s2: [0, -1], s3: [1, 1], s4: [1, -1], s5: [2, 1] };
 /** Boys who stay seated at the windows. */
 const FILL: [number, -1 | 1][] = [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1], [3, 1], [3, -1], [4, 1], [4, -1], [5, 1], [6, -1]];
+/** Just behind a boy's spot in the line: the later boys walk along behind the ones already standing there
+ * (straight along the line they walked through them). */
+const behind = (i: number) => (c: CutsceneCtx): Vec3 => W(c, 25.0 - i * 0.7, -6.25);
 /** Where each one ends on the sidewalk: behind the yellow line, a short line toward the school (west). */
 const LINE = (c: CutsceneCtx, i: number): Vec3 => W(c, 25.0 - i * 0.7, -5.5); // the last one stays clear of the final camera
 
@@ -87,8 +90,8 @@ async function getOff(
     await b.walkTo(stop.at, { speed: 0.9 });
     stop.arrived();
     await stop.gate;
-    await b.walkTo([W(c, stop.at[0], -5.6), LINE(c, i)], { speed: 1.0 });
-  } else await b.walkTo([clear, LINE(c, i)], { speed: 1.0 });
+    await b.walkTo(LINE(c, i), { speed: 1.0 }); // straight to his spot from the curb side (round the back he walked into S3)
+  } else await b.walkTo([clear, W(c, curb[0] - 0.3, -6.25), behind(i)(c), LINE(c, i)], { speed: 1.0 });
   b.play('idle');
   b.face(-Math.PI / 2);
 }
@@ -141,7 +144,7 @@ export default [
     const s2There = new Promise<void>((res) => (arrived = res));
     let release!: () => void;
     const gate = new Promise<void>((res) => (release = res));
-    const s2Stop = W(c, 25.9, -4.3);
+    const s2Stop = W(c, 25.4, -4.2); // (a step off the others' way: at 25.9 the next boy brushed through him)
     // a gated queue: each boy stands only when the one ahead has reached the top of the steps, so nobody
     // pushes or bunches up in the aisle
     const tops: (() => void)[] = [];
@@ -151,7 +154,8 @@ export default [
       const ready = i === 0 ? Promise.resolve() : topReached[i - 1].then(() => c.wait(0.6));
       await getOff(c, b, row, side, i, ready, tops[i], i === 1 ? { at: s2Stop, arrived, gate } : undefined);
     });
-    await c.wait(3.0);
+    // cut before S1 reaches the front: the windscreen camera is at his head height there, he walked through the lens
+    await c.wait(2.2);
 
     // After 2 (3.5-9): on the sidewalk at the door: one at a time, holding the rail, one step at a time.
     c.sfx('footsteps', { volume: 0.45 });
@@ -164,7 +168,8 @@ export default [
     const sp = s2.pos();
     const pencilEnd = at(c, [4.0, 0.02, 1.0]);
     s2.face(pencilEnd);
-    await c.cam({ pos: W(c, 24.5, -5.3, 1.15), look: W(c, 26.0, -3.6, 0.5), fov: 50, dur: 0 });
+    // (back from the line: at z -5.3 the camera stood in the line the boys were walking into)
+    await c.cam({ pos: W(c, 23.4, -7.4, 1.4), look: W(c, 26.0, -3.6, 0.5), fov: 44, dur: 0 });
     c.expr('surprised');
     c.sfx('click');
     const pencil = c.prop('pencil', 'pencil', { pos: W(c, sp[0], sp[2] + 0.15, 0.7), rotY: 0.3, scale: 1.6, params: { color: '#F5C518' } });
@@ -176,7 +181,8 @@ export default [
 
     // After 4 (11.5-15.5): from the sidewalk ahead of the bus: Alrashed behind the windscreen shakes his head
     // (leave it, the driver cannot see you down there) and points along the sidewalk; S2 joins the line.
-    await c.cam({ pos: at(c, [6.3, 2.3, 0.4]), look: at(c, [3.1, 1.95, -0.55]), fov: 38, dur: 0 });
+    // (from above the wheel: level with his face the steering wheel cut right across it)
+    await c.cam({ pos: at(c, [6.3, 2.95, 0.55]), look: at(c, [3.1, 2.0, -0.55]), fov: 38, dur: 0 });
     r.flag('turnToCamera', true);
     c.expr('warning');
     c.sfx('beep', { volume: 0.4 });
@@ -185,6 +191,8 @@ export default [
     s2.lookAt(null);
     release();
     await r.play('point', { dur: 1.2 });
+    // back to the door for the rest of the queue (holding on the windscreen left ~12 s with nothing happening)
+    await camBus(c, DOOR);
     await Promise.all(runs);
     c.sfx('birds', { volume: 0.4 });
 

@@ -15,7 +15,7 @@ const SLIDE = { x: -39.6, z: 27.2, top: 1.7 };
 const BENCH = { x: -43, z: 33.0 };
 /** Up the ladder (west side: foot x -40.85 on the ground, top at the deck edge x -40.3, y 1.7): the climber's body
  * stays just west of the rungs, between the handrails, then steps onto the deck. */
-const ladderUp = (c: CutsceneCtx): Vec3[] => [W(c, -41.1, 27.2), W(c, -40.62, 27.2, 1.45), W(c, -40.25, 27.2, SLIDE.top), W(c, SLIDE.x, SLIDE.z, SLIDE.top)];
+const ladderUp = (c: CutsceneCtx): Vec3[] => [W(c, -41.1, 27.2), W(c, -40.95, 27.2, 0.5), W(c, -40.78, 27.2, 1.0), W(c, -40.62, 27.2, 1.45), W(c, -40.25, 27.2, SLIDE.top), W(c, SLIDE.x, SLIDE.z, SLIDE.top)];
 /** Swings are filmed side-on from the west (looking east) so the swing arc reads. */
 const EAST = Math.PI / 2;
 /** Slide part: from the north-east (WEST - 0.9), looking across the chute toward the tower. */
@@ -103,7 +103,8 @@ export default [
     s3.flag('slope', -0.42);
     s3.walkTo([W(c, -35.8, 27.2, 0.3)], { speed: 2.2, clip: 'slide' });
     await c.wait(1.3);
-    await s2.walkTo(ladderUp(c), { speed: 0.9, clip: 'climbSteps' });
+    // slow enough to read as rung-by-rung climbing (at 0.9 he was at the top in one beat)
+    await s2.walkTo(ladderUp(c), { speed: 0.5, clip: 'climbSteps' });
     s2.face(W(c, -36, 27.2));
     await s2.play('point', { dur: 1.4 }); // tests the metal with the back of his hand
     // ---- After 2 (3-6 s): side of the slide, sits and slides down feet first onto the soft rubber ----
@@ -120,7 +121,9 @@ export default [
     c.sfx('thud', { volume: 0.4 });
     await s2.play('jump', { dur: 0.9 });
     // ---- After 3 (6-9 s): wide, S2 runs back to his father (in view the whole time); Alrashed waves ----
-    await shots.wide(c, W(c, -41.0, 29.0), WEST - 0.9, { zoom: 0.85, dur: 0 });
+    // from the east side of the playground: Alrashed (by the swings), the end of the slide and the benches all in
+    // one frame (the old wide on the tower showed nobody: he was off to the left and S2 ran out of it)
+    await c.cam({ pos: W(c, -34.2, 22.2, 1.7), look: W(c, -42.0, 28.6, 0.9), fov: 60, dur: 0 });
     c.status('waving');
     c.expr('hearts');
     c.robot.face(W(c, -36, 27));

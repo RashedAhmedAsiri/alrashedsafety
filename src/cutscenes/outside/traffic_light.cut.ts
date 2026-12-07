@@ -35,8 +35,9 @@ async function approach(c: CutsceneCtx, car: PropHandle, z: number, fromX: numbe
 
 const place = (c: CutsceneCtx) => {
   const w = at(c);
-  c.robot.place(w(-62.85, -4.25), FACE_SOUTH);
-  c.actor('s1').place(w(-62.2, -4.25), FACE_SOUTH);
+  // S1 a step west of the signal pole (x -61.6): at x -62.2 the camera lined him up flat against it
+  c.robot.place(w(-63.2, -4.25), FACE_SOUTH);
+  c.actor('s1').place(w(-62.55, -4.25), FACE_SOUTH);
 };
 
 export default [
@@ -47,8 +48,8 @@ export default [
     c.setFlag('pedLight', 'red');
     c.setFlag('pedWait', false);
     c.expr('smile');
-    c.robot.place(w(-62.85, -4.25), FACE_SOUTH);
-    c.spawn('s1', 'boy', { pos: w(-62.2, -4.45), rotY: FACE_SOUTH, spec: S1 });
+    c.robot.place(w(-63.2, -4.25), FACE_SOUTH);
+    c.spawn('s1', 'boy', { pos: w(-62.55, -4.45), rotY: FACE_SOUTH, spec: S1 });
     c.spawn('s3', 'boy', { pos: w(-62.4, 4.5), rotY: FACE_NORTH, spec: S3 });
     await shots.two(c, c.robot, c.actor('s1'), { heading: H, dur: 0 });
   }),
@@ -68,7 +69,7 @@ export default [
     await c.wait(1.6);
     c.expr('surprised');
     c.sfx('footsteps', { volume: 0.4 });
-    await s1.walkTo(w(-62.2, -3.75), { speed: 0.9 });
+    await s1.walkTo(w(-62.55, -3.75), { speed: 0.9 });
     c.stopSfx('footsteps');
     s1.play('idle');
 
@@ -80,9 +81,10 @@ export default [
     c.robot.flag('handOnShoulder', 'l');
     await s1.play('stopStepBack', { dur: 1.2 });
     place(c);
+    // hand off the shoulder before he points (with it on, he can't turn to us and pointed with his back to the camera)
+    c.robot.flag('handOnShoulder', false);
     c.robot.face(w(-61.6, 3.95));
     await c.robot.play('point', { dur: 1.8 });
-    c.robot.flag('handOnShoulder', false);
     c.robot.face(FACE_SOUTH);
     carA.remove();
     carB.remove();
@@ -160,7 +162,9 @@ export default [
     c.sfx('chime');
     await c.wait(0.8);
 
-    // (same shot) both look left, right, left; every car is stopped.
+    // both look left, right, left; every car is stopped. Seen from the far corner, so we see their faces turn
+    // (the wide from the north-west only showed the backs of their heads)
+    await c.cam({ pos: w(-65.6, 4.9, 1.5), look: w(-62.9, -4.0, 1.0), fov: 40, dur: 0 });
     c.expr('lookLRL');
     s1.face(FACE_SOUTH);
     void s1.play('lookLRL', { dur: 2.3 });

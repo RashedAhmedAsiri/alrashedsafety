@@ -33,7 +33,8 @@ const CAM: Record<string, Cam> = {
   /** by the windscreen on the door side, looking back: Alrashed (turned) at the wheel and the full bus behind him */
   front: { pos: [3.72, 2.2, 0.3], look: [1.0, 1.15, -0.8], fov: 62 },
   /** from the aisle in front of the first row, close on the two boys */
-  boys: { pos: [2.75, 2.3, -0.7], look: [1.3, 1.5, 0.5], fov: 58 },
+  // (in the aisle and high: over the left front seat it sat right on the head of the boy sitting there)
+  boys: { pos: [3.05, 2.55, 0.05], look: [1.45, 1.15, 0.0], fov: 56 },
 };
 const at = (c: CutsceneCtx, p: Vec3) => bus(c, p[0], p[1], p[2]);
 /** Where the bus is driving when the scene starts (same west-bound lane, east of the stop). */
@@ -135,7 +136,7 @@ export default [
 
     // After 2 (3-5): same spot, tighter: both buckle up, S2 with his bag on his knees.
     c.expr('proud');
-    await camBus(c, { ...CAM.boys, fov: 44 }, 0.6);
+    await camBus(c, { ...CAM.boys, fov: 46 }, 0.6);
     for (const b of [s1, s2]) {
       void b.play('buckle', { dur: 1.4 }).then(() => b.play('sit'));
     }

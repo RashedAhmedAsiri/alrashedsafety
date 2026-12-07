@@ -22,6 +22,10 @@ import { ease } from './abort';
  */
 
 const ACTOR_TURN_RATE = 10; // 1/s, exponential approach while walking
+/** rad/s: the fastest anyone turns while walking (180 deg in ~0.55 s). */
+const MAX_TURN_SPEED = 5.5;
+/** Clips played while walking backwards. */
+const BACKWARD = new Set(['stopStepBack']);
 const PROP_TURN_RATE = 5;
 const BRAKE_DECEL = 3.5; // m/s² soft stop at the end of a drive
 const MIN_BRAKE_SPEED = 0.6;
@@ -104,14 +108,25 @@ function stepMove(a: ActorState, dt: number, cbs: Cb[]): ActorState {
     break;
   }
   let rotY = a.rotY;
-  if (heading !== null) rotY = approachAngle(a.rotY, heading, ACTOR_TURN_RATE, dt);
+  // stepping back: he keeps facing where he came from (facing the way he went, he turned his back and walked off)
+  if (heading !== null && BACKWARD.has(m.clip)) heading = wrapAngle(heading + Math.PI);
+  if (heading !== null) {
+    // capped angular speed: an exponential approach alone whipped a 180 deg turn round in ~0.2 s
+    const want = approachAngle(a.rotY, heading, ACTOR_TURN_RATE, dt);
+    const step = wrapAngle(want - a.rotY);
+    rotY = a.rotY + Math.sign(step) * Math.min(Math.abs(step), MAX_TURN_SPEED * dt);
+    // starting a walk facing well away from the way he goes: turn on the spot first, then set off
+    if (!m.underway && Math.abs(wrapAngle(heading - a.rotY)) > 1.0) {
+      return { ...a, rotY };
+    }
+  }
   if (i >= path.length) {
     // Arrived: finish the turn toward the last heading smoothly, then hand back the base clip.
     if (heading !== null) turns.set(a.id, { target: heading, rate: ACTOR_TURN_RATE });
     cbs.push(m.onArrive);
     return { ...a, pos: [x, y, z], rotY, move: undefined };
   }
-  return { ...a, pos: [x, y, z], rotY, move: i > 0 ? { ...m, path: path.slice(i) } : m };
+  return { ...a, pos: [x, y, z], rotY, move: i > 0 ? { ...m, path: path.slice(i), underway: true } : m.underway ? m : { ...m, underway: true } };
 }
 
 function outdoorNow(): boolean {
@@ -224,7 +239,9 @@ export function advanceStage(dt: number, now: number): boolean {
     }
     const turn = turns.get(id);
     if (turn && !a.move) {
-      const r = approachAngle(a.rotY, turn.target, turn.rate, dt);
+      const want = approachAngle(a.rotY, turn.target, turn.rate, dt);
+      const step = wrapAngle(want - a.rotY);
+      const r = wrapAngle(a.rotY + Math.sign(step) * Math.min(Math.abs(step), MAX_TURN_SPEED * dt));
       if (Math.abs(wrapAngle(turn.target - r)) < 0.004) {
         turns.delete(id);
         a = { ...a, rotY: turn.target };

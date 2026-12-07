@@ -17,7 +17,9 @@ const W = (c: CutsceneCtx, x: number, z: number, dy = 0): Vec3 => c.at(x - c.loc
 // building) sees every face.
 const ROBOT = { x: 9.5, z: -24.5 };
 // (spread in x too, so from the camera nobody stands right behind another boy)
-const GATHER: [number, number][] = [[7.3, -24.7], [7.95, -24.0], [8.6, -23.4], [10.45, -23.5], [11.2, -24.2]];
+// one slot per boy (s1..s5), each picked so his walk from where Before 1 left him crosses nobody else's, and at
+// least 1 m apart in x so from the south camera no boy stands inside or behind another
+const GATHER: [number, number][] = [[10.9, -23.6], [12.0, -23.9], [13.0, -24.3], [7.0, -24.3], [8.1, -23.6]];
 /** Camera heading: looking north (toward the building), from the south side of the yard. */
 const NORTH = 0;
 const DOOR = { x: -3, z: -36.2 }; // main entrance stand point (doors at z -38.3)
@@ -34,7 +36,9 @@ export default [
     // ---- Before 1 (0-3 s): wide of the yard at break time, boys play ball in the sun ----
     c.sfx('birds', { loop: true, volume: 0.4 });
     c.sfx('murmur', { volume: 0.4 });
-    IDS.forEach((id, i) => c.spawn(id, 'boy', { pos: W(c, 8.5 + (i % 3) * 2.6, -21.5 - Math.floor(i / 3) * 3), rotY: i * 1.3, spec: SPECS[id], clip: 'idle' }));
+    // (start spots chosen so nobody's walk to the gathering passes the close-up camera in front of Alrashed)
+    const START: [number, number][] = [[11.0, -21.4], [12.8, -21.0], [14.0, -23.0], [6.0, -25.0], [7.6, -21.0]];
+    IDS.forEach((id, i) => c.spawn(id, 'boy', { pos: W(c, START[i][0], START[i][1]), rotY: i * 1.3, spec: SPECS[id], clip: 'idle' }));
     const ball = c.prop('ball', 'ball', { pos: W(c, 11.5, -22, 0), params: { kind: 'football' } });
     c.expr('smile');
     await shots.wide(c, W(c, 10.5, -23), NORTH, { zoom: 1.2, dur: 0 });
@@ -93,7 +97,8 @@ export default [
     c.sfx('footsteps', { loop: true, volume: 0.5 });
     c.robot.flag('turnToCamera', false);
     // a short walk each to the door, calmly
-    const moves = [c.robot.walkTo([W(c, 3.5, -31), W(c, DOOR.x, DOOR.z)], { speed: 1.3 })];
+    // he sets off a moment after the boys (at the same time his way crossed S5's)
+    const moves = [c.wait(1.2).then(() => c.robot.walkTo([W(c, 3.5, -31), W(c, DOOR.x, DOOR.z)], { speed: 1.3 }))];
     IDS.forEach((id, i) => {
       moves.push(c.actor(id).walkTo([W(c, 4.3 + (i - 2) * 0.6, -30.2 + (i % 2) * 0.6), W(c, DOOR.x + (i - 2) * 0.6, DOOR.z + 1.3 + (i % 2) * 0.6)], { speed: 1.3 }));
     });

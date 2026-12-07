@@ -20,6 +20,8 @@ export interface ActorMove {
   /** Clip to play while moving ('walk', 'run', 'jog'...). Reverts to the actor's `clip` on arrival. */
   clip: string;
   onArrive?: () => void;
+  /** Set once the walk has moved (the turn-on-the-spot at its start is over). */
+  underway?: boolean;
 }
 
 export interface ActorState {

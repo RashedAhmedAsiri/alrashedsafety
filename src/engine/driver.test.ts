@@ -22,7 +22,7 @@ beforeEach(() => {
 describe('advanceStage: actors', () => {
   it('walks along waypoints at speed with y interpolated, then calls onArrive once', () => {
     const onArrive = vi.fn();
-    st().upsertActor({ id: 'b1', kind: 'boy', pos: [0, 0, 0], move: { path: [[2, 0, 0], [2, 0.3, 2]], speed: 1, clip: 'walk', onArrive } });
+    st().upsertActor({ id: 'b1', kind: 'boy', pos: [0, 0, 0], rotY: Math.PI / 2, move: { path: [[2, 0, 0], [2, 0.3, 2]], speed: 1, clip: 'walk', onArrive } });
     let now = stepFor(1, 0);
     expect(st().actors.b1.pos[0]).toBeCloseTo(1, 1);
     now = stepFor(1.5, now);
@@ -43,6 +43,15 @@ describe('advanceStage: actors', () => {
     st().upsertActor({ id: 'b2', kind: 'boy', pos: [0, 0, 0], rotY: 0, move: { path: [[5, 0, 0]], speed: 1.3, clip: 'walk' } });
     stepFor(1, 0);
     expect(st().actors.b2.rotY).toBeCloseTo(Math.PI / 2, 2); // facing +X
+  });
+
+  it('turns on the spot first when a walk starts facing the other way, at a capped speed', () => {
+    st().upsertActor({ id: 'b3', kind: 'boy', pos: [0, 0, 0], rotY: 0, move: { path: [[0, 0, -5]], speed: 1, clip: 'walk' } });
+    stepFor(0.15, 0);
+    expect(st().actors.b3.pos[2]).toBeCloseTo(0, 3); // not walking backwards into the turn
+    expect(Math.abs(st().actors.b3.rotY)).toBeLessThan(0.2 * 5.5); // no whip round (0.15 s = 5 steps of 1/30 s)
+    stepFor(2, 0.15);
+    expect(st().actors.b3.pos[2]).toBeLessThan(-0.8);
   });
 
   it('returns one-shot clips to idle after clipDuration seconds', () => {

@@ -74,6 +74,9 @@ function sidesOf(v: unknown, def: Side): Side[] {
   return [def];
 }
 
+/** Gestures aimed at the viewer: turned toward the camera when it is behind him (see update()). */
+const CHEAT = ['point', 'talk', 'explain1', 'explain2', 'explain3', 'wave', 'thumbsUp', 'headShake', 'nod', 'stopHand', 'celebrate', 'clap'] as const;
+
 export class RobotModel {
   readonly root = new THREE.Group();
   readonly face = new FaceScreen();
@@ -300,7 +303,15 @@ export class RobotModel {
     }
 
     // turn around in the seat (or standing) toward the camera
-    const turn = !!f.turnToCamera;
+    // gestures meant for the viewer (a wave, a nod, the stop hand, explaining...) are "cheated" to the camera when
+    // the camera is behind him: head and chest turn toward it, so a gesture is never played with his back to us
+    let cheat = false;
+    if (!a.move && !f.seated && !f.inBus && !f.holdHand && !f.handOnShoulder && !f.reach && (CHEAT as readonly string[]).includes(name)) {
+      v1.copy(camPos).sub(this.root.parent ? this.root.parent.localToWorld(v2.copy(this.root.position)) : this.root.position);
+      v1.applyAxisAngle(THREE.Object3D.DEFAULT_UP, -a.rotY);
+      cheat = Math.abs(Math.atan2(v1.x, v1.z)) > 1.75; // camera more than ~100 deg off his front
+    }
+    const turn = !!f.turnToCamera || cheat;
     this.turnW += ((turn ? 1 : 0) - this.turnW) * damp(4, dt);
     if (this.turnW > 0.001) {
       v1.copy(camPos).sub(this.root.parent ? this.root.parent.localToWorld(v2.copy(this.root.position)) : this.root.position);
