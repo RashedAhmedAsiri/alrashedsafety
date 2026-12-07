@@ -20,8 +20,8 @@ export default [
     c.setFlag('gateOpen', true);
     c.expr('smile');
     c.robot.place(w(0, HOLD_Z), FACE_SOUTH);
-    c.spawn('s1', 'boy', { pos: w(-0.62, -13), rotY: FACE_SOUTH, spec: S1 });
-    c.spawn('s2', 'boy', { pos: w(0.62, -13.8), rotY: FACE_SOUTH, spec: S2 });
+    c.spawn('s1', 'boy', { pos: w(-0.62, -11.2), rotY: FACE_SOUTH, spec: S1 });
+    c.spawn('s2', 'boy', { pos: w(0.62, -11.8), rotY: FACE_SOUTH, spec: S2 });
     await shots.wide(c, w(0, -5.5), -0.15, { dur: 0, zoom: 1.15 });
   }),
 
@@ -40,9 +40,11 @@ export default [
     s1.face(w(-0.62, -4.2));
     s2.face(w(0.62, -4.2));
     c.sfx('footsteps', { volume: 0.6 });
-    void s1.walkTo(w(-0.62, -4.25), { speed: 3.3, clip: 'run' });
-    void s2.walkTo(w(0.62, -4.25), { speed: 3.3, clip: 'run' });
-    await c.wait(1.8);
+    // they run toward the road; Alrashed steps in front of them at the curb
+    const run1 = s1.walkTo(w(-0.62, HOLD_Z - 0.1), { speed: 3.3, clip: 'run' });
+    const run2 = s2.walkTo(w(0.62, HOLD_Z - 0.1), { speed: 3.3, clip: 'run' });
+    await c.wait(1.6);
+    await Promise.race([Promise.all([run1, run2]), c.wait(0.9)]);
     c.stopSfx('footsteps');
 
     // Before 2 (2-3.5): the three at the curb; he steps between them and the road and catches their hands.
@@ -67,14 +69,15 @@ export default [
     // Before 3 (3.5-4.5): close on the three looking left; the small red car speeds in from the left.
     c.sfx('engineRoar', { volume: 0.5 });
     c.expr('surprised');
-    // wider from the same side: the car comes from the far end of the street and passes in front of them
-    await shots.wide(c, w(1.5, -2.8), EAST + 0.35, { dur: 0, zoom: 0.8, height: 1.8 });
+    // from the far sidewalk, low: the three seen from the front (from the west side the boy in red hid Alrashed
+    // and S2); the car races in from the right of the frame and passes between them and the camera
+    await c.cam({ pos: w(-3.4, 4.4, 1.3), look: w(1.6, -3.4, 0.9), fov: 52, dur: 0 });
     c.robot.lookAt(w(8, -1.1, 0.9));
     s1.lookAt(w(8, -1.1, 0.9));
     s2.lookAt(w(8, -1.1, 0.9));
     car.set({ pos: w(28, -1.1), params: { lights: 'head' } });
     void car.drive([w(28, -1.1), w(-30, -1.1), w(-70, -1.1)], 12.5);
-    await c.wait(1.4); // the red car is seen racing in from the left before it reaches the boys
+    await c.wait(1.75); // the red car is seen racing in from the right of the frame before it reaches the boys
 
     // Before 4 (4.5-5.5): the car zooms past with a horn; camera shake; leaves and a bag swirl behind it.
     c.sfx('horn');
@@ -116,9 +119,10 @@ export default [
     await shots.close(c, w(0, HOLD_Z), FACE_SOUTH, { dur: 1.5, zoom: 1.2, height: 1.2 });
     c.actor('s1').lookAt(w(0, HOLD_Z, 0.75));
     c.actor('s2').lookAt(w(0, HOLD_Z, 0.75));
-    await c.robot.play('crouch', { dur: 2 });
+    // crouched to their height for the whole speech (a timed crouch stood him back up after 2 s)
     c.robot.flag('holdHand', 'both');
     c.robot.flag('holdHandY', 0.45);
+    void c.robot.play('crouch');
     await c.wait(4.2);
     c.robot.flag('turnToCamera', true);
     c.actor('s1').lookAt(null);
@@ -189,12 +193,23 @@ export default [
     s2.face(c.robot.pos());
     c.robot.face(FACE_SOUTH + Math.PI);
     await shots.two(c, s1, s2, { side: 1, zoom: 0.9, dur: 0 });
+    // a double high five: both his palms up to the sides, each boy slaps one
+    c.robot.play('idle');
+    c.robot.flag('reach', 'both');
+    c.robot.flag('reachX', 0.42);
+    c.robot.flag('reachY', 1.2);
+    c.robot.flag('reachZ', 0.12);
     s1.play('raiseHand');
     s2.play('raiseHand');
+    await c.wait(0.7);
     c.sfx('clap');
-    await c.robot.play('wave', { dur: 1.0 });
+    await c.wait(0.25);
     c.sfx('clap', { volume: 0.7 });
-    await c.wait(0.3);
+    await c.wait(0.6);
+    c.robot.flag('reach', false);
+    s1.play('idle');
+    s2.play('idle');
+    await c.robot.play('wave', { dur: 1.0 });
     // both walk off west; S2 (east of him) goes round behind Alrashed instead of through him
     void s1.walkTo([w(-1.2, 5.0), w(-6, 5.4)], { speed: 1.3 });
     void s2.walkTo([w(0.75, 5.25), w(-0.4, 5.45), w(-5, 5.5)], { speed: 1.3 });
